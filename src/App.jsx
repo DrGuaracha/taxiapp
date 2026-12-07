@@ -1,6 +1,107 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useId } from 'react'
 import { supabase } from './supabaseClient'
 import Auth from './Auth'
+
+
+// ---------- Miniaturas de carros (dibujo en amarillo según el modelo) ----------
+const FORMAS_CARRO = {
+  compacto: {
+    nombre: 'Hatchback compacto',
+    carroceria: 'M14 72 L14 54 Q14 49 19 47 L44 30 Q47 28 52 28 L116 28 Q128 28 136 38 L148 48 L176 54 Q188 57 188 66 L188 72 Z',
+    vidrios: 'M30 45 L46 32 L112 32 Q120 32 126 39 L133 45 Z',
+    reflejo: 'M34 44 L47 34 L70 34 L58 44 Z',
+    pilar: 86, manijaY: 52, ruedas: [50, 152],
+    luz: { x: 14, y: 50, h: 8 }, faro: 'M178 57 L187 60 L187 64 L176 62 Z',
+  },
+  picanto: {
+    nombre: 'Hatchback',
+    carroceria: 'M14 72 L14 55 Q14 50 18 48 L40 34 Q44 30 50 30 L110 30 Q122 30 130 38 L144 48 L178 54 Q190 57 190 66 L190 72 Z',
+    vidrios: 'M28 46 L44 35 L108 35 Q117 35 123 41 L130 46 Z',
+    reflejo: 'M32 45 L45 37 L66 37 L56 45 Z',
+    pilar: 88, manijaY: 52, ruedas: [48, 154],
+    luz: { x: 14, y: 52, h: 7 }, faro: 'M180 58 L189 60 L189 64 L178 63 Z',
+  },
+  alto: {
+    nombre: 'Hatchback alto',
+    carroceria: 'M16 72 L16 44 Q16 38 20 34 L34 18 Q37 15 42 15 L110 15 Q120 15 126 22 L140 42 L172 49 Q184 52 184 64 L184 72 Z',
+    vidrios: 'M26 41 L38 21 L106 21 Q113 21 117 27 L129 41 Z',
+    reflejo: 'M30 40 L40 24 L64 24 L56 40 Z',
+    pilar: 84, manijaY: 49, ruedas: [52, 148],
+    luz: { x: 16, y: 46, h: 8 }, faro: 'M174 52 L183 55 L183 60 L172 58 Z',
+  },
+  sedan: {
+    nombre: 'Sedán',
+    carroceria: 'M10 72 L10 56 Q10 51 16 50 L52 48 L64 35 Q67 31 74 31 L108 31 Q118 31 126 38 L140 48 L172 53 Q188 56 188 66 L188 72 Z',
+    vidrios: 'M58 46 L68 35 L106 35 Q114 35 120 40 L128 46 Z',
+    reflejo: 'M62 45 L70 37 L84 37 L78 45 Z',
+    pilar: 92, manijaY: 52, ruedas: [44, 152],
+    luz: { x: 10, y: 53, h: 6 }, faro: 'M176 57 L187 59 L187 63 L174 62 Z',
+  },
+  suv: {
+    nombre: 'Camioneta',
+    carroceria: 'M12 70 L12 46 Q12 40 18 38 L28 25 Q31 20 38 20 L118 20 Q128 20 134 28 L146 44 L178 50 Q190 53 190 64 L190 70 Z',
+    vidrios: 'M24 41 L34 26 L114 26 Q121 26 126 32 L136 42 Z',
+    reflejo: 'M28 40 L36 29 L60 29 L52 40 Z',
+    pilar: 84, manijaY: 49, ruedas: [50, 152],
+    luz: { x: 12, y: 46, h: 8 }, faro: 'M180 54 L189 57 L189 61 L178 59 Z',
+  },
+}
+
+// Palabras clave -> tipo de carro (se revisan en este orden)
+const MODELOS_CARRO = [
+  ['picanto', ['picanto', 'morning']],
+  ['alto', ['atos', 'santro', 'eon', 'wagon r']],
+  ['suv', ['duster', 'tucson', 'sportage', 'captiva', 'creta', 'kicks', 'tracker', 'seltos', 'rav4', 'camioneta', 'suv', 'van', 'hilux', 'montero', 'fortuner']],
+  ['sedan', ['sail', 'aveo', 'accent', 'rio', 'cerato', 'elantra', 'logan', 'symbol', 'corolla', 'versa', 'sentra', 'mazda 3', 'dzire', 'sedan', 'sedán']],
+  ['compacto', ['grand i10', 'i10', 'i20', 'spark', 'beat', 'march', 'celerio', 'swift', 'kwid', 'sandero', 'mazda 2', 'onix', 'yaris', 'fit', 'hatchback']],
+]
+
+function detectarTipoCarro(texto) {
+  const limpio = ' ' + String(texto || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim() + ' '
+  for (const [tipo, palabras] of MODELOS_CARRO) {
+    if (palabras.some(p => limpio.includes(' ' + p.normalize('NFD').replace(/[\u0300-\u036f]/g, '') + ' '))) return tipo
+  }
+  return 'compacto'
+}
+
+function MiniaturaCarro({ marca, modelo, className = '' }) {
+  const idUnico = useId().replace(/:/g, '')
+  const tipo = detectarTipoCarro(`${marca || ''} ${modelo || ''}`)
+  const f = FORMAS_CARRO[tipo]
+  const [rA, rB] = f.ruedas
+
+  return (
+    <svg viewBox="0 0 200 100" className={className} role="img" aria-label={`Taxi amarillo, ${f.nombre}`}>
+      <defs>
+        <clipPath id={`cp${idUnico}`}><path d={f.carroceria} /></clipPath>
+      </defs>
+      <ellipse cx="100" cy="88" rx="86" ry="5" fill="#000" opacity="0.18" />
+      <path d={f.carroceria} fill="#F5C518" />
+      <g clipPath={`url(#cp${idUnico})`}>
+        <rect x="0" y="68" width="200" height="6" fill="#D9A800" />
+        <path d={`M${f.pilar} 20 L${f.pilar} 74`} stroke="#C99A00" strokeWidth="1" />
+      </g>
+      <path d={f.vidrios} fill="#3B4A5A" />
+      <path d={f.reflejo} fill="#6F8296" opacity="0.55" />
+      <path d={`M${f.pilar - 10} ${f.manijaY} L${f.pilar - 2} ${f.manijaY}`} stroke="#C99A00" strokeWidth="2" strokeLinecap="round" />
+      <rect x={f.luz.x} y={f.luz.y} width="5" height={f.luz.h} rx="1" fill="#D64545" />
+      <path d={f.faro} fill="#FFF4C2" />
+      {[rA, rB].map((cx) => (
+        <g key={cx}>
+          <circle cx={cx} cy="74" r="16" fill="#1b1b1b" />
+          <circle cx={cx} cy="74" r="12" fill="#2a2a2a" />
+          <circle cx={cx} cy="74" r="7" fill="#C9CDD3" />
+          <circle cx={cx} cy="74" r="2.5" fill="#6b6f76" />
+        </g>
+      ))}
+    </svg>
+  )
+}
 
 // Función para obtener la fecha exacta en Colombia (YYYY-MM-DD)
 const obtenerFechaColombia = () => {
@@ -43,6 +144,14 @@ const escapeHtml = (txt) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;')
 
+// '2026-11-05' -> '05/11/2026'
+const formatearFechaCorta = (f) => (f ? String(f).slice(0, 10).split('-').reverse().join('/') : '')
+
+// Orden del primer al último día (y por id si es el mismo día)
+const ordenPorFechaAsc = (a, b) =>
+  String(a.fecha).localeCompare(String(b.fecha)) ||
+  String(a.id).localeCompare(String(b.id), undefined, { numeric: true })
+
 export default function App() {
   const [session, setSession] = useState(null)
   const [tab, setTab] = useState('inicio') // 'inicio', 'finanzas', 'flota', 'documentos', 'perfil'
@@ -62,6 +171,7 @@ export default function App() {
   const [transacciones, setTransacciones] = useState([])
   const [documentos, setDocumentos] = useState([])
   const [conductores, setConductores] = useState([])
+  const [errorConductores, setErrorConductores] = useState('')
   
   // Resumen financiero global (hoy y alertas)
   const [producidoHoy, setProducidoHoy] = useState(0)
@@ -152,6 +262,11 @@ export default function App() {
   // Estado para el Calendario de Tarifas (Año y Mes actual)
   const [fechaCalendario, setFechaCalendario] = useState(new Date())
   const [diaSeleccionadoModal, setDiaSeleccionadoModal] = useState(null)
+
+  // Cálculo por rango de días en el calendario
+  const [modoRango, setModoRango] = useState(false)
+  const [rangoInicio, setRangoInicio] = useState('')
+  const [rangoFin, setRangoFin] = useState('')
 
   // Estado para seleccionar el vehículo al exportar PDF ('TODOS' o el ID del vehículo)
   const [vehiculoFiltroPDF, setVehiculoFiltroPDF] = useState('TODOS')
@@ -267,10 +382,12 @@ export default function App() {
       setVehiculoConductorSel(conservar)
     }
 
-    const { data: cData } = await supabase
+    const { data: cData, error: cError } = await supabase
       .from('conductores')
       .select('*, vehiculos(placa)')
       .order('id', { ascending: false })
+    if (cError) console.error('Error cargando conductores:', cError)
+    setErrorConductores(cError ? cError.message : '')
     setConductores(cData || [])
 
     const tData = await traerTodo(() =>
@@ -395,20 +512,30 @@ export default function App() {
     if (!correoCompartir.trim()) return alert('Ingresa el correo del usuario')
     if (!vehiculoDetalle) return
 
+    const correoDestino = correoCompartir.toLowerCase().trim()
+    if (correoDestino === (session.user.email || '').toLowerCase().trim()) {
+      return alert('Ese es tu mismo correo. Escribe el de la otra persona.')
+    }
+
     setCompartiendoState(true)
 
+    // Quien compartió inicialmente sigue siendo el dueño; si el taxi me lo compartieron, el dueño es el original
     const { error } = await supabase
       .from('vehiculos_compartidos')
       .insert([{
         vehiculo_id: vehiculoDetalle.id,
-        correo_invitado: correoCompartir.toLowerCase().trim(),
-        propietario_id: session.user.id
+        correo_invitado: correoDestino,
+        propietario_id: vehiculoDetalle.usuario_id || session.user.id
       }])
 
     setCompartiendoState(false)
 
     if (error) {
-      alert('No se pudo compartir. Verifica las políticas RLS en Supabase.\n\nError: ' + error.message)
+      if (error.code === '23505') {
+        alert(`Este taxi ya está compartido con ${correoDestino}.`)
+      } else {
+        alert('No se pudo compartir. Verifica las políticas RLS en Supabase.\n\nError: ' + error.message)
+      }
     } else {
       alert(`¡Taxi con placa ${vehiculoDetalle.placa} compartido con éxito a ${correoCompartir.toLowerCase().trim()}!`)
       setCorreoCompartir('')
@@ -491,6 +618,60 @@ export default function App() {
       setTelefonoConductor('')
       obtenerDatos()
     }
+  }
+
+  async function guardarEdicionConductor(e) {
+    e.preventDefault()
+    if (!editandoConductor) return
+    if (!editandoConductor.nombre || !editandoConductor.nombre.trim()) return alert('Ingresa el nombre del conductor')
+
+    const { data, error } = await supabase
+      .from('conductores')
+      .update({
+        nombre: editandoConductor.nombre.trim(),
+        telefono: editandoConductor.telefono || '',
+        turno: editandoConductor.turno,
+        vehiculo_id: editandoConductor.vehiculo_id || null
+      })
+      .eq('id', editandoConductor.id)
+      .select()
+
+    if (error) alert('Error actualizando conductor: ' + error.message)
+    else if (!data || data.length === 0) alert('No se pudo guardar: no tienes permiso para modificar este conductor.')
+    else {
+      setEditandoConductor(null)
+      obtenerDatos()
+    }
+  }
+
+  async function eliminarConductor(c) {
+    if (!window.confirm(`¿Eliminar al conductor ${c.nombre}?`)) return
+
+    const { data, error } = await supabase.from('conductores').delete().eq('id', c.id).select()
+
+    if (error) alert('Error eliminando conductor: ' + error.message)
+    else if (!data || data.length === 0) alert('No se pudo eliminar: no tienes permiso sobre este conductor.')
+    else obtenerDatos()
+  }
+
+  // Selección de días para el cálculo por rango
+  function clickDiaRango(fechaStr) {
+    if (!rangoInicio || (rangoInicio && rangoFin)) {
+      setRangoInicio(fechaStr)
+      setRangoFin('')
+      return
+    }
+    if (fechaStr < rangoInicio) {
+      setRangoFin(rangoInicio)
+      setRangoInicio(fechaStr)
+    } else {
+      setRangoFin(fechaStr)
+    }
+  }
+
+  function limpiarRango() {
+    setRangoInicio('')
+    setRangoFin('')
   }
 
   async function registrarProducido(e) {
@@ -923,19 +1104,56 @@ export default function App() {
     return acc
   }, {})
 
-  // Función para exportar el reporte financiero en PDF (Filtrando por mes y opcionalmente por vehículo)
+  // ----- Cálculo por rango de días (respeta el filtro de taxi de arriba) -----
+  const rangoValido = Boolean(modoRango && rangoInicio && rangoFin && rangoInicio <= rangoFin)
+  const enRango = (f) => Boolean(f) && f >= rangoInicio && f <= rangoFin
+  const pasaFiltroTaxi = (t) => vehiculoFiltroPDF === 'TODOS' || String(t.vehiculo_id) === String(vehiculoFiltroPDF)
+
+  const tarifasRango = rangoValido
+    ? transacciones.filter(t => t.tipo_movimiento === 'producido' && enRango(t.fecha) && pasaFiltroTaxi(t))
+    : []
+  const gastosRango = rangoValido
+    ? transacciones.filter(t => t.tipo_movimiento === 'gasto' && enRango(t.fecha) && pasaFiltroTaxi(t))
+    : []
+  const totalProdRango = tarifasRango.reduce((a, c) => a + Number(c.monto), 0)
+  const totalGastRango = gastosRango.reduce((a, c) => a + Number(c.monto), 0)
+  const gananciaNetaRango = totalProdRango - totalGastRango
+  const diasTrabajadosRango = new Set(tarifasRango.filter(t => Number(t.monto) > 0).map(t => t.fecha)).size
+  const diasTotalRango = rangoValido
+    ? Math.round((Date.UTC(...rangoFin.split('-').map((n, i) => (i === 1 ? Number(n) - 1 : Number(n)))) - Date.UTC(...rangoInicio.split('-').map((n, i) => (i === 1 ? Number(n) - 1 : Number(n))))) / 86400000) + 1
+    : 0
+  const etiquetaTaxiRango = vehiculoFiltroPDF === 'TODOS'
+    ? 'Toda la flota'
+    : `Placa ${vehiculos.find(v => String(v.id) === String(vehiculoFiltroPDF))?.placa || ''}`
+
+  // Conductores: los sin taxi asignado y los de taxis que puedo ver
+  const conductoresVisibles = conductores.filter(
+    c => !c.vehiculo_id || vehiculos.some(v => String(v.id) === String(c.vehiculo_id))
+  )
+
+  // Función para exportar el reporte financiero en PDF (por rango de días o por mes, y opcionalmente por vehículo)
   function exportarReportePDF() {
     const mesTexto = nombresMeses[mesActualCal] || 'Mes'
     const añoTexto = añoActualCal
 
-    // Filtrar transacciones del mes y opcionalmente del vehículo seleccionado
-    let tarifasMes = transacciones.filter(t => t.tipo_movimiento === 'producido' && t.fecha && t.fecha.startsWith(mesSeleccionadoStr))
-    let gastosMesLista = transacciones.filter(t => t.tipo_movimiento === 'gasto' && t.fecha && t.fecha.startsWith(mesSeleccionadoStr))
+    // Período: rango elegido en el calendario o, si no hay, el mes que se está viendo
+    const periodoTexto = rangoValido
+      ? `Del ${formatearFechaCorta(rangoInicio)} al ${formatearFechaCorta(rangoFin)}`
+      : `${mesTexto} ${añoTexto}`
+    const dentroPeriodo = (f) => (rangoValido ? enRango(f) : f.startsWith(mesSeleccionadoStr))
+
+    // Filtrar transacciones del período y opcionalmente del vehículo seleccionado
+    let tarifasMes = transacciones.filter(t => t.tipo_movimiento === 'producido' && t.fecha && dentroPeriodo(t.fecha))
+    let gastosMesLista = transacciones.filter(t => t.tipo_movimiento === 'gasto' && t.fecha && dentroPeriodo(t.fecha))
 
     if (vehiculoFiltroPDF !== 'TODOS') {
       tarifasMes = tarifasMes.filter(t => String(t.vehiculo_id) === String(vehiculoFiltroPDF))
       gastosMesLista = gastosMesLista.filter(g => String(g.vehiculo_id) === String(vehiculoFiltroPDF))
     }
+
+    // Ordenar del primer al último día
+    tarifasMes.sort(ordenPorFechaAsc)
+    gastosMesLista.sort(ordenPorFechaAsc)
 
     const totalProd = tarifasMes.reduce((a, c) => a + Number(c.monto), 0)
     const totalGast = gastosMesLista.reduce((a, c) => a + Number(c.monto), 0)
@@ -956,7 +1174,7 @@ export default function App() {
     ventana.document.write(`
       <html>
         <head>
-          <title>Reporte Financiero - ${mesTexto} ${añoTexto}</title>
+          <title>Reporte Financiero - ${escapeHtml(periodoTexto)}</title>
           <style>
             body { font-family: Arial, sans-serif; padding: 30px; color: #111; }
             .header { text-align: center; border-bottom: 2px solid #eab308; padding-bottom: 15px; margin-bottom: 20px; }
@@ -979,7 +1197,7 @@ export default function App() {
         <body>
           <div class="header">
             <h1>🚕 Reporte Financiero de Ganancias Netas</h1>
-            <p>Período: <strong>${mesTexto} ${añoTexto}</strong> | Vehículo: <strong>${escapeHtml(subtituloVehiculo)}</strong> | Usuario: ${escapeHtml(usuarioNombre)}</p>
+            <p>Período: <strong>${escapeHtml(periodoTexto)}</strong> | Vehículo: <strong>${escapeHtml(subtituloVehiculo)}</strong> | Usuario: ${escapeHtml(usuarioNombre)}</p>
           </div>
 
           <div class="summary-box">
@@ -1276,6 +1494,7 @@ export default function App() {
                     {vehiculos.map((v) => (
                       <div key={v.id} className={rowClass}>
                         <div className="flex items-center space-x-2">
+                          <MiniaturaCarro marca={v.marca} modelo={v.modelo} className="w-16 h-8 shrink-0" />
                           <span className="bg-yellow-400 text-gray-950 font-extrabold px-2.5 py-1 rounded text-sm tracking-wider">
                             {v.placa}
                           </span>
@@ -1352,7 +1571,7 @@ export default function App() {
                 onClick={exportarReportePDF}
                 className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2.5 rounded-lg text-xs transition flex items-center justify-center space-x-1.5 shadow"
               >
-                <span>📄 Exportar Reporte PDF del Mes</span>
+                <span>📄 Exportar Reporte PDF {rangoValido ? 'del Rango' : 'del Mes'}</span>
               </button>
             </div>
 
@@ -1553,6 +1772,83 @@ export default function App() {
                 </div>
               </div>
 
+              {/* CÁLCULO POR RANGO DE DÍAS */}
+              <div className={`mb-6 p-4 rounded-xl border ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-yellow-50 border-yellow-200'}`}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-extrabold">📐 Calcular por rango de días</h3>
+                    <p className={`text-xs ${textMuted}`}>
+                      {modoRango
+                        ? 'Toca el primer día y luego el último día en el calendario, o elige las fechas abajo.'
+                        : 'Elige un día inicial y uno final para ver el total de ese período.'}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setModoRango(!modoRango)}
+                      className={`min-h-[44px] px-4 rounded-lg text-xs font-bold transition ${modoRango ? 'bg-yellow-400 text-gray-900' : 'bg-gray-800 text-yellow-400 hover:bg-gray-700'}`}
+                    >
+                      {modoRango ? 'Salir del modo rango' : 'Activar modo rango'}
+                    </button>
+                    {(rangoInicio || rangoFin) && (
+                      <button
+                        onClick={limpiarRango}
+                        className="min-h-[44px] px-4 rounded-lg text-xs font-bold bg-gray-700 hover:bg-gray-600 text-gray-100 transition"
+                      >
+                        Limpiar
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {modoRango && (
+                  <div className="mt-4 space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold mb-1">Desde</label>
+                        <input type="date" value={rangoInicio} onChange={(e) => setRangoInicio(e.target.value)} className={inputClass} />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold mb-1">Hasta</label>
+                        <input type="date" value={rangoFin} min={rangoInicio || undefined} onChange={(e) => setRangoFin(e.target.value)} className={inputClass} />
+                      </div>
+                    </div>
+
+                    {rangoInicio && rangoFin && rangoInicio > rangoFin && (
+                      <p className="text-xs font-bold text-red-500">La fecha final debe ser igual o posterior a la inicial.</p>
+                    )}
+
+                    {rangoValido ? (
+                      <div className="space-y-3">
+                        <p className={`text-xs ${textMuted}`}>
+                          Del <span className="font-bold">{formatearFechaCorta(rangoInicio)}</span> al <span className="font-bold">{formatearFechaCorta(rangoFin)}</span> · {diasTotalRango} día(s) · {etiquetaTaxiRango} (cambia el taxi en "Filtrar PDF por Taxi")
+                        </p>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                          <div>
+                            <span className={`text-[10px] font-bold uppercase ${textMuted}`}>Total Tarifas</span>
+                            <p className="text-lg font-black text-green-500">${totalProdRango.toLocaleString()}</p>
+                          </div>
+                          <div>
+                            <span className={`text-[10px] font-bold uppercase ${textMuted}`}>Mantenimientos</span>
+                            <p className="text-lg font-black text-red-500">${totalGastRango.toLocaleString()}</p>
+                          </div>
+                          <div>
+                            <span className={`text-[10px] font-bold uppercase ${textMuted}`}>Ganancia Neta</span>
+                            <p className="text-lg font-black text-blue-500">${gananciaNetaRango.toLocaleString()}</p>
+                          </div>
+                          <div>
+                            <span className={`text-[10px] font-bold uppercase ${textMuted}`}>Días trabajados</span>
+                            <p className="text-lg font-black">{diasTrabajadosRango} de {diasTotalRango}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className={`text-xs ${textMuted}`}>Selecciona el día inicial y el final para ver el resultado.</p>
+                    )}
+                  </div>
+                )}
+              </div>
+
               {/* Leyenda */}
               <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 mb-4 text-xs font-semibold">
                 <div className="flex items-center space-x-2">
@@ -1597,6 +1893,10 @@ export default function App() {
                   
                   const esDiaPicoYPlaca = registrosDia.some(r => (r.observaciones || '').toLowerCase().includes('pico y placa'))
 
+                  const esExtremoRango = modoRango && (fechaStr === rangoInicio || fechaStr === rangoFin)
+                  const dentroDelRango = rangoValido && fechaStr >= rangoInicio && fechaStr <= rangoFin
+                  const resaltadoRango = esExtremoRango ? 'ring-4 ring-yellow-400' : dentroDelRango ? 'ring-2 ring-yellow-400/70' : ''
+
                   let puntoColor = 'bg-gray-500'
                   let estadoBorde = darkMode ? 'border-gray-800 bg-gray-900/40' : 'border-gray-200 bg-white'
 
@@ -1611,8 +1911,10 @@ export default function App() {
                   return (
                     <div
                       key={fechaStr}
-                      onClick={() => setDiaSeleccionadoModal({ fecha: fechaStr, registros: registrosDia, total: totalDia, esPicoYPlaca: esDiaPicoYPlaca })}
-                      className={`h-16 sm:h-20 p-2 rounded-xl border flex flex-col justify-between cursor-pointer transition transform hover:scale-105 ${estadoBorde}`}
+                      onClick={() => modoRango
+                        ? clickDiaRango(fechaStr)
+                        : setDiaSeleccionadoModal({ fecha: fechaStr, registros: registrosDia, total: totalDia, esPicoYPlaca: esDiaPicoYPlaca })}
+                      className={`h-16 sm:h-20 p-2 rounded-xl border flex flex-col justify-between cursor-pointer transition transform hover:scale-105 ${estadoBorde} ${resaltadoRango}`}
                     >
                       <div className="flex justify-between items-center">
                         <span className="font-extrabold text-xs sm:text-sm">{diaNum}</span>
@@ -1872,6 +2174,58 @@ export default function App() {
             </div>
 
             <div className={`p-6 rounded-xl shadow ${bgCard}`}>
+              <h2 className="text-lg font-bold mb-4">👤 Conductores ({conductoresVisibles.length})</h2>
+              {errorConductores && (
+                <p className="text-sm font-semibold text-red-500 mb-3">
+                  No se pudieron cargar los conductores: {errorConductores}
+                </p>
+              )}
+              {conductoresVisibles.length === 0 ? (
+                <p className={`text-sm ${textMuted}`}>Aún no hay conductores registrados.</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {conductoresVisibles.map((c) => {
+                    const placaConductor = vehiculos.find(v => String(v.id) === String(c.vehiculo_id))?.placa || c.vehiculos?.placa
+                    return (
+                      <div key={c.id} className={`p-4 border rounded-xl flex justify-between items-center gap-3 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-gray-50'}`}>
+                        <div className="min-w-0 space-y-1">
+                          <p className="font-extrabold truncate">{c.nombre}</p>
+                          {c.telefono ? (
+                            <a href={`tel:${c.telefono}`} className="text-sm text-blue-500 underline">{c.telefono}</a>
+                          ) : (
+                            <p className={`text-xs ${textMuted}`}>Sin teléfono</p>
+                          )}
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-orange-100 text-orange-800">Turno {c.turno || '-'}</span>
+                            {placaConductor ? (
+                              <span className="text-xs font-extrabold px-2.5 py-1 rounded bg-yellow-400 text-gray-950 tracking-wider">{placaConductor}</span>
+                            ) : (
+                              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-gray-200 text-gray-800">Sin taxi asignado</span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex flex-col gap-2 shrink-0">
+                          <button
+                            onClick={() => setEditandoConductor({ ...c, telefono: c.telefono || '', vehiculo_id: c.vehiculo_id ?? '' })}
+                            className="min-h-[44px] px-3 rounded-lg text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white transition"
+                          >
+                            Editar
+                          </button>
+                          <button
+                            onClick={() => eliminarConductor(c)}
+                            className="min-h-[44px] px-3 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white transition"
+                          >
+                            Eliminar
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className={`p-6 rounded-xl shadow ${bgCard}`}>
               <h2 className="text-lg font-bold mb-4">🚕 Administrar Vehículos ({vehiculos.length})</h2>
               {vehiculos.length === 0 ? (
                 <p className={`text-sm ${textMuted}`}>No hay vehículos registrados ni compartidos contigo.</p>
@@ -1880,7 +2234,9 @@ export default function App() {
                   {vehiculos.map((v) => {
                     return (
                       <div key={v.id} className={`p-4 border rounded-xl flex justify-between items-center transition hover:border-yellow-400 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-gray-50'}`}>
-                        <div className="cursor-pointer space-y-1" onClick={() => setVehiculoDetalle(v)}>
+                        <div className="cursor-pointer flex items-center gap-3 min-w-0" onClick={() => setVehiculoDetalle(v)}>
+                          <MiniaturaCarro marca={v.marca} modelo={v.modelo} className="w-20 h-10 shrink-0" />
+                          <div className="space-y-1 min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="bg-yellow-400 text-gray-950 font-extrabold px-3 py-1 rounded text-sm tracking-wider">
                               {v.placa}
@@ -1893,6 +2249,7 @@ export default function App() {
                           </div>
                           <p className={`text-xs ${textMuted}`}>{v.marca ? `${v.marca} ${v.modelo || ''}` : 'Taxi sin detalles'}</p>
                           <p className="text-[11px] text-yellow-400 font-bold">📊 Toca para ver reporte financiero ➔</p>
+                          </div>
                         </div>
 
                         <div className="flex items-center space-x-1.5">
@@ -1940,6 +2297,87 @@ export default function App() {
         )}
 
         {/* MODAL EDITAR CARACTERÍSTICAS DEL VEHÍCULO */}
+        {editandoConductor && (
+          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+            <div className={`w-full max-w-md p-6 rounded-2xl shadow-2xl border space-y-4 ${bgCard}`}>
+              <div className="flex justify-between items-center border-b pb-3">
+                <h3 className="text-base font-extrabold">✏️ Editar Conductor</h3>
+                <button
+                  onClick={() => setEditandoConductor(null)}
+                  className="min-h-[44px] min-w-[44px] text-gray-400 hover:text-gray-100 font-bold text-lg"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <form onSubmit={guardarEdicionConductor} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-bold mb-1">Nombre completo</label>
+                  <input
+                    type="text"
+                    value={editandoConductor.nombre || ''}
+                    onChange={(e) => setEditandoConductor({ ...editandoConductor, nombre: e.target.value })}
+                    className={inputClass}
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold mb-1">Teléfono / Celular</label>
+                  <input
+                    type="text"
+                    value={editandoConductor.telefono || ''}
+                    onChange={(e) => setEditandoConductor({ ...editandoConductor, telefono: e.target.value })}
+                    className={inputClass}
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold mb-1">Turno</label>
+                    <select
+                      value={editandoConductor.turno || 'Día'}
+                      onChange={(e) => setEditandoConductor({ ...editandoConductor, turno: e.target.value })}
+                      className={selectClass}
+                    >
+                      <option value="Día">Turno Día</option>
+                      <option value="Noche">Turno Noche</option>
+                      <option value="24 Horas">24 Horas</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold mb-1">Taxi asignado</label>
+                    <select
+                      value={editandoConductor.vehiculo_id ?? ''}
+                      onChange={(e) => setEditandoConductor({ ...editandoConductor, vehiculo_id: e.target.value })}
+                      className={selectClass}
+                    >
+                      <option value="">Sin taxi asignado</option>
+                      {vehiculos.map((v) => (
+                        <option key={v.id} value={v.id}>Placa: {v.placa}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="flex space-x-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditandoConductor(null)}
+                    className="flex-1 min-h-[44px] bg-gray-700 hover:bg-gray-600 text-gray-200 font-bold p-2.5 rounded-lg text-sm transition"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 min-h-[44px] bg-yellow-400 hover:bg-yellow-500 text-gray-950 font-bold p-2.5 rounded-lg text-sm transition"
+                  >
+                    Guardar Cambios
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
         {editandoVehiculo && (
           <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
             <div className={`w-full max-w-md p-6 rounded-2xl shadow-2xl border space-y-4 ${bgCard}`}>
@@ -2027,6 +2465,13 @@ export default function App() {
                 >
                   ✕
                 </button>
+              </div>
+
+              <div className="flex flex-col items-center gap-1">
+                <MiniaturaCarro marca={vehiculoDetalle.marca} modelo={vehiculoDetalle.modelo} className="w-48 h-24" />
+                <p className={`text-sm font-semibold ${textMuted}`}>
+                  {vehiculoDetalle.marca ? `${vehiculoDetalle.marca} ${vehiculoDetalle.modelo || ''}` : 'Taxi sin detalles'}
+                </p>
               </div>
 
               <div className="p-4 border rounded-xl bg-blue-950/30 border-blue-800 space-y-2">
