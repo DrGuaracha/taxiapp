@@ -1,4 +1,4 @@
-import { useState, useEffect, useId } from 'react'
+import { useState, useEffect, useId, useRef } from 'react'
 import { supabase } from './supabaseClient'
 import Auth from './Auth'
 
@@ -103,6 +103,90 @@ function MiniaturaCarro({ marca, modelo, className = '' }) {
   )
 }
 
+// ---------- Estilo Apple: fuente, animaciones e interruptor ----------
+const FUENTE_APPLE = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif'
+
+const CSS_APPLE = `
+@keyframes subirHoja{from{transform:translateY(100%)}to{transform:translateY(0)}}
+@keyframes fundirHoja{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+@keyframes bajarAviso{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:none}}
+@keyframes aparecerPagina{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.hoja-ios{animation:fundirHoja .2s ease-out}
+@media (max-width:767px){
+  .hoja-ios{animation:subirHoja .3s cubic-bezier(.2,.8,.2,1)}
+  .hoja-ios::before{content:'';display:block;width:36px;height:5px;border-radius:999px;background:#c7c7cc;margin:-8px auto 12px}
+}
+.aviso-ios{animation:bajarAviso .3s cubic-bezier(.2,.8,.2,1)}
+.pagina-ios{animation:aparecerPagina .25s ease-out}
+@media (prefers-reduced-motion:reduce){.hoja-ios,.aviso-ios,.pagina-ios{animation:none}}
+`
+
+function InterruptorIOS({ activo, onChange, etiqueta, oscuro }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={activo}
+      aria-label={etiqueta}
+      onClick={() => onChange(!activo)}
+      className={`relative shrink-0 w-[51px] h-[31px] rounded-full transition-colors duration-200 ${
+        activo ? 'bg-[#34C759]' : oscuro ? 'bg-[#39393D]' : 'bg-[#E9E9EA]'
+      }`}
+    >
+      <span
+        className={`absolute top-[2px] left-[2px] w-[27px] h-[27px] rounded-full bg-white shadow-md transition-transform duration-200 ${
+          activo ? 'translate-x-[20px]' : ''
+        }`}
+      />
+    </button>
+  )
+}
+
+// ---------- Íconos de trazo fino (estilo SF Symbols) ----------
+const ICONOS = {
+  taxi: <path d="M5 16l1.5-5a2 2 0 0 1 1.9-1.4h7.2A2 2 0 0 1 17.5 11L19 16M4 16h16v3H4zM7 19v1.5M17 19v1.5" />,
+  dinero: <><rect x="2.5" y="6" width="19" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 12h.01M18 12h.01" /></>,
+  herramienta: <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z" />,
+  calendario: <><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
+  documento: <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" />,
+  camara: <><path d="M4 8h3l1.5-2h7L17 8h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></>,
+  imagen: <><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><circle cx="9" cy="10" r="1.6" /><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5" /></>,
+  lapiz: <path d="M4 20l1-4L16.5 4.5a2 2 0 0 1 2.8 0l.2.2a2 2 0 0 1 0 2.8L8 19zM14 7l3 3" />,
+  papelera: <path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6" />,
+  cerrar: <path d="M6 6l12 12M18 6L6 18" />,
+  ojo: <><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></>,
+  compartir: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.6-3.7 3.2-5.5 6.5-5.5s5.9 1.8 6.5 5.5M17 8v6M14 11h6" /></>,
+  usuario: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></>,
+  grafica: <path d="M5 20V10M12 20V4M19 20v-7" />,
+  alerta: <path d="M12 3.5l9.5 16.5h-19zM12 10v4.5M12 17.5v.01" />,
+  lupa: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>,
+  etiqueta: <path d="M3.5 12.5V4.5h8l9 9-8 8zM8 8.5v.01" />,
+  mas: <path d="M12 5v14M5 12h14" />,
+  flecha: <path d="M9 6l6 6-6 6" />,
+  regla: <><rect x="2.5" y="8" width="19" height="8" rx="1.5" /><path d="M7 8v3M11 8v4M15 8v3M19 8v4" /></>,
+  sol: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4" /></>,
+  vacio: <path d="M3.5 13l2.5-8h12l2.5 8v6h-17zM3.5 13h5l1 2.5h5l1-2.5h5" />,
+}
+
+function Icono({ nombre, tam = 18, solo = false, className = '' }) {
+  return (
+    <svg
+      width={tam}
+      height={tam}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={`inline-block shrink-0 align-middle -mt-0.5 ${solo ? '' : 'mr-1.5'} ${className}`}
+    >
+      {ICONOS[nombre]}
+    </svg>
+  )
+}
+
 // Función para obtener la fecha exacta en Colombia (YYYY-MM-DD)
 const obtenerFechaColombia = () => {
   return new Intl.DateTimeFormat('en-CA', {
@@ -161,8 +245,24 @@ export default function App() {
 
   // Estado para el Modo Oscuro (se guarda en localStorage)
   const [darkMode, setDarkMode] = useState(() => {
-    return localStorage.getItem('darkMode') === 'true'
+    const guardado = localStorage.getItem('darkMode')
+    if (guardado !== null) return guardado === 'true'
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
   })
+
+  // Avisos tipo iOS (reemplazan a las alertas del navegador)
+  const [aviso, setAviso] = useState(null)
+  const temporizadorAviso = useRef(null)
+
+  function avisar(mensaje) {
+    const texto = String(mensaje ?? '')
+    let tipo = 'info'
+    if (/(error|no se pudo|no puedes|ya existe|ya est[aá]|ya hay|bloque|permiso|inv[aá]lid)/i.test(texto)) tipo = 'error'
+    else if (/(éxito|exito|guardad|registrad|actualizad|eliminad|agregad|creado|compartido con)/i.test(texto)) tipo = 'ok'
+    setAviso({ id: Date.now(), texto, tipo })
+    clearTimeout(temporizadorAviso.current)
+    temporizadorAviso.current = setTimeout(() => setAviso(null), tipo === 'error' ? 8000 : 4500)
+  }
 
   // Estado para activar o desactivar la vista de SuperAdmin
   const [modoSuperAdminActivo, setModoSuperAdminActivo] = useState(false)
@@ -451,22 +551,22 @@ export default function App() {
     setGuardandoPerfil(false)
 
     if (error) {
-      alert('Error al actualizar perfil: ' + error.message)
+      avisar('Error al actualizar perfil: ' + error.message)
     } else {
-      alert('¡Perfil actualizado con éxito!')
+      avisar('¡Perfil actualizado con éxito!')
       if (data.user) setSession({ ...session, user: data.user })
     }
   }
 
   async function agregarVehiculo(e) {
     e.preventDefault()
-    if (!placa) return alert('Ingresa la placa')
+    if (!placa) return avisar('Ingresa la placa')
 
     const { error } = await supabase
       .from('vehiculos')
       .insert([{ placa: placa.toUpperCase(), marca, modelo, estado: 'Activo', usuario_id: session.user.id }])
 
-    if (error) alert('Error: ' + error.message)
+    if (error) avisar('Error: ' + error.message)
     else {
       setPlaca('')
       setMarca('')
@@ -496,9 +596,9 @@ export default function App() {
       .eq('id', editandoVehiculo.id)
 
     if (error) {
-      alert('Error al actualizar vehículo: ' + error.message)
+      avisar('Error al actualizar vehículo: ' + error.message)
     } else {
-      alert('¡Características del vehículo actualizadas con éxito!')
+      avisar('¡Características del vehículo actualizadas con éxito!')
       setEditandoVehiculo(null)
       if (vehiculoDetalle && vehiculoDetalle.id === editandoVehiculo.id) {
         setVehiculoDetalle({ ...vehiculoDetalle, placa: editPlaca.toUpperCase(), marca: editMarca, modelo: editModelo })
@@ -509,12 +609,12 @@ export default function App() {
 
   async function compartirVehiculo(e) {
     e.preventDefault()
-    if (!correoCompartir.trim()) return alert('Ingresa el correo del usuario')
+    if (!correoCompartir.trim()) return avisar('Ingresa el correo del usuario')
     if (!vehiculoDetalle) return
 
     const correoDestino = correoCompartir.toLowerCase().trim()
     if (correoDestino === (session.user.email || '').toLowerCase().trim()) {
-      return alert('Ese es tu mismo correo. Escribe el de la otra persona.')
+      return avisar('Ese es tu mismo correo. Escribe el de la otra persona.')
     }
 
     setCompartiendoState(true)
@@ -532,12 +632,12 @@ export default function App() {
 
     if (error) {
       if (error.code === '23505') {
-        alert(`Este taxi ya está compartido con ${correoDestino}.`)
+        avisar(`Este taxi ya está compartido con ${correoDestino}.`)
       } else {
-        alert('No se pudo compartir. Verifica las políticas RLS en Supabase.\n\nError: ' + error.message)
+        avisar('No se pudo compartir. Verifica las políticas RLS en Supabase.\n\nError: ' + error.message)
       }
     } else {
-      alert(`¡Taxi con placa ${vehiculoDetalle.placa} compartido con éxito a ${correoCompartir.toLowerCase().trim()}!`)
+      avisar(`¡Taxi con placa ${vehiculoDetalle.placa} compartido con éxito a ${correoCompartir.toLowerCase().trim()}!`)
       setCorreoCompartir('')
     }
   }
@@ -548,7 +648,7 @@ export default function App() {
       .update({ estado: nuevoEstado })
       .eq('id', id)
 
-    if (error) alert('Error actualizando estado: ' + error.message)
+    if (error) avisar('Error actualizando estado: ' + error.message)
     else obtenerDatos()
   }
 
@@ -567,9 +667,9 @@ export default function App() {
         .ilike('correo_invitado', miCorreo)
 
       if (error) {
-        alert('Error al desvincular el taxi compartido: ' + error.message)
+        avisar('Error al desvincular el taxi compartido: ' + error.message)
       } else {
-        alert(`Taxi ${v.placa} eliminado de tu perfil.`)
+        avisar(`Taxi ${v.placa} eliminado de tu perfil.`)
         obtenerDatos()
       }
       return
@@ -577,12 +677,12 @@ export default function App() {
 
     // CASO 2: MODO SUPERADMIN
     if (esAdmin && !esPropietarioDirecto) {
-      const resp = confirm(`👑 MODO ADMINISTRADOR:\n¿Deseas quitar el vehículo ${v.placa} únicamente de tu vista sin afectar los datos del dueño original?`)
+      const resp = confirm(`MODO ADMINISTRADOR:\n¿Deseas quitar el vehículo ${v.placa} únicamente de tu vista sin afectar los datos del dueño original?`)
       if (resp) {
         const nuevosOcultos = [...vehiculosOcultosAdmin, v.id]
         setVehiculosOcultosAdmin(nuevosOcultos)
         localStorage.setItem('vehiculosOcultosAdmin', JSON.stringify(nuevosOcultos))
-        alert(`Taxi ${v.placa} retirado de tu panel de administración.`)
+        avisar(`Taxi ${v.placa} retirado de tu panel de administración.`)
         obtenerDatos()
       }
       return
@@ -594,16 +694,16 @@ export default function App() {
     const { error } = await supabase.from('vehiculos').delete().eq('id', v.id)
 
     if (error) {
-      alert('No se pudo eliminar el vehículo. ' + error.message)
+      avisar('No se pudo eliminar el vehículo. ' + error.message)
     } else {
-      alert(`Taxi ${v.placa} eliminado por completo.`)
+      avisar(`Taxi ${v.placa} eliminado por completo.`)
       obtenerDatos()
     }
   }
 
   async function agregarConductor(e) {
     e.preventDefault()
-    if (!nombreConductor) return alert('Ingresa el nombre del conductor')
+    if (!nombreConductor) return avisar('Ingresa el nombre del conductor')
 
     const { error } = await supabase.from('conductores').insert([{
       nombre: nombreConductor,
@@ -612,7 +712,7 @@ export default function App() {
       vehiculo_id: vehiculoConductorSel || null
     }])
 
-    if (error) alert('Error guardando conductor: ' + error.message)
+    if (error) avisar('Error guardando conductor: ' + error.message)
     else {
       setNombreConductor('')
       setTelefonoConductor('')
@@ -623,7 +723,7 @@ export default function App() {
   async function guardarEdicionConductor(e) {
     e.preventDefault()
     if (!editandoConductor) return
-    if (!editandoConductor.nombre || !editandoConductor.nombre.trim()) return alert('Ingresa el nombre del conductor')
+    if (!editandoConductor.nombre || !editandoConductor.nombre.trim()) return avisar('Ingresa el nombre del conductor')
 
     const { data, error } = await supabase
       .from('conductores')
@@ -636,8 +736,8 @@ export default function App() {
       .eq('id', editandoConductor.id)
       .select()
 
-    if (error) alert('Error actualizando conductor: ' + error.message)
-    else if (!data || data.length === 0) alert('No se pudo guardar: no tienes permiso para modificar este conductor.')
+    if (error) avisar('Error actualizando conductor: ' + error.message)
+    else if (!data || data.length === 0) avisar('No se pudo guardar: no tienes permiso para modificar este conductor.')
     else {
       setEditandoConductor(null)
       obtenerDatos()
@@ -649,8 +749,8 @@ export default function App() {
 
     const { data, error } = await supabase.from('conductores').delete().eq('id', c.id).select()
 
-    if (error) alert('Error eliminando conductor: ' + error.message)
-    else if (!data || data.length === 0) alert('No se pudo eliminar: no tienes permiso sobre este conductor.')
+    if (error) avisar('Error eliminando conductor: ' + error.message)
+    else if (!data || data.length === 0) avisar('No se pudo eliminar: no tienes permiso sobre este conductor.')
     else obtenerDatos()
   }
 
@@ -676,8 +776,8 @@ export default function App() {
 
   async function registrarProducido(e) {
     e.preventDefault()
-    if (!vehiculoSeleccionado) return alert('Selecciona un taxi')
-    if (!esPicoYPlaca && (!monto || Number(monto) < 0)) return alert('Ingresa un monto válido o selecciona Pico y Placa')
+    if (!vehiculoSeleccionado) return avisar('Selecciona un taxi')
+    if (!esPicoYPlaca && (!monto || Number(monto) < 0)) return avisar('Ingresa un monto válido o selecciona Pico y Placa')
 
     const { data: existente, error: errConsulta } = await supabase
       .from('transacciones')
@@ -687,7 +787,7 @@ export default function App() {
       .eq('fecha', fechaProducido)
 
     if (errConsulta) {
-      alert('Error verificando duplicados: ' + errConsulta.message)
+      avisar('Error verificando duplicados: ' + errConsulta.message)
       return
     }
 
@@ -695,7 +795,7 @@ export default function App() {
     const placaTexto = vehiculoObj ? vehiculoObj.placa : 'este taxi'
 
     if (existente && existente.length > 0) {
-      alert(`⚠️ ADVERTENCIA: Ya existe un registro para la placa ${placaTexto} en la fecha ${fechaProducido}.\n\nNo se puede registrar doble vez.`)
+      avisar(`ADVERTENCIA: Ya existe un registro para la placa ${placaTexto} en la fecha ${fechaProducido}.\n\nNo se puede registrar doble vez.`)
       return
     }
 
@@ -722,14 +822,14 @@ export default function App() {
       observaciones: obsFinal
     }])
 
-    if (error) alert('Error: ' + error.message)
+    if (error) avisar('Error: ' + error.message)
     else {
       setMonto('')
       setObservaciones('')
       setEsPicoYPlaca(false)
       setEsDomingoFestivo(false)
       obtenerDatos()
-      alert(esPicoYPlaca ? '¡Pico y Placa registrado con éxito!' : '¡Tarifa registrada con éxito!')
+      avisar(esPicoYPlaca ? '¡Pico y Placa registrado con éxito!' : '¡Tarifa registrada con éxito!')
     }
   }
 
@@ -775,9 +875,9 @@ export default function App() {
       .eq('id', editandoProducido.id)
 
     if (error) {
-      alert('Error al actualizar tarifa: ' + error.message)
+      avisar('Error al actualizar tarifa: ' + error.message)
     } else {
-      alert('¡Tarifa actualizada correctamente!')
+      avisar('¡Tarifa actualizada correctamente!')
       setEditandoProducido(null)
       setDiaSeleccionadoModal(null)
       obtenerDatos()
@@ -790,9 +890,9 @@ export default function App() {
     const { error } = await supabase.from('transacciones').delete().eq('id', id)
 
     if (error) {
-      alert('Error al eliminar tarifa: ' + error.message)
+      avisar('Error al eliminar tarifa: ' + error.message)
     } else {
-      alert('Registro eliminado correctamente')
+      avisar('Registro eliminado correctamente')
       setDiaSeleccionadoModal(null)
       obtenerDatos()
     }
@@ -800,7 +900,7 @@ export default function App() {
 
   async function registrarGasto(e) {
     e.preventDefault()
-    if (!vehiculoGastoSeleccionado || !montoGasto) return alert('Selecciona un taxi y el monto')
+    if (!vehiculoGastoSeleccionado || !montoGasto) return avisar('Selecciona un taxi y el monto')
 
     let urlFacturaFinal = ''
 
@@ -811,7 +911,7 @@ export default function App() {
         .upload(nombreArchivo, archivoFactura)
 
       if (uploadError) {
-        alert('Error al subir la factura: ' + uploadError.message)
+        avisar('Error al subir la factura: ' + uploadError.message)
         return
       }
 
@@ -832,19 +932,19 @@ export default function App() {
       url_factura: urlFacturaFinal
     }])
 
-    if (error) alert('Error guardando gasto: ' + error.message)
+    if (error) avisar('Error guardando gasto: ' + error.message)
     else {
       setMontoGasto('')
       setObsGasto('')
       setArchivoFactura(null)
       obtenerDatos()
-      alert('¡Mantenimiento y factura guardados con éxito!')
+      avisar('¡Mantenimiento y factura guardados con éxito!')
     }
   }
 
   async function guardarFacturaModal(e) {
     e.preventDefault()
-    if (!modalFacturaItem || !nuevoArchivoFactura) return alert('Selecciona una imagen')
+    if (!modalFacturaItem || !nuevoArchivoFactura) return avisar('Selecciona una imagen')
 
     setSubiendoFacturaModal(true)
 
@@ -855,7 +955,7 @@ export default function App() {
         .upload(nombreArchivo, nuevoArchivoFactura)
 
       if (uploadError) {
-        alert('Error al subir la factura: ' + uploadError.message)
+        avisar('Error al subir la factura: ' + uploadError.message)
         setSubiendoFacturaModal(false)
         return
       }
@@ -874,16 +974,16 @@ export default function App() {
       setSubiendoFacturaModal(false)
 
       if (error) {
-        alert('Error al actualizar la transacción: ' + error.message)
+        avisar('Error al actualizar la transacción: ' + error.message)
       } else {
-        alert('¡Factura agregada con éxito!')
+        avisar('¡Factura agregada con éxito!')
         setModalFacturaItem(null)
         setNuevoArchivoFactura(null)
         obtenerDatos()
       }
     } catch (err) {
       setSubiendoFacturaModal(false)
-      alert('Ocurrió un error: ' + err.message)
+      avisar('Ocurrió un error: ' + err.message)
     }
   }
 
@@ -905,13 +1005,13 @@ export default function App() {
         .eq('id', id)
 
       if (error) {
-        alert('Error al desvincular la foto: ' + error.message)
+        avisar('Error al desvincular la foto: ' + error.message)
       } else {
-        alert('Foto de la factura eliminada correctamente')
+        avisar('Foto de la factura eliminada correctamente')
         obtenerDatos()
       }
     } catch (err) {
-      alert('Ocurrió un error al eliminar la foto: ' + err.message)
+      avisar('Ocurrió un error al eliminar la foto: ' + err.message)
     }
   }
 
@@ -941,11 +1041,11 @@ export default function App() {
       .select()
 
     if (error) {
-      alert('Error al actualizar mantenimiento: ' + error.message)
+      avisar('Error al actualizar mantenimiento: ' + error.message)
     } else if (!data || data.length === 0) {
-      alert('⚠️ No se pudo actualizar el registro. Verifica los permisos de Supabase.')
+      avisar('No se pudo actualizar el registro. Verifica los permisos de Supabase.')
     } else {
-      alert('¡Mantenimiento actualizado correctamente!')
+      avisar('¡Mantenimiento actualizado correctamente!')
       setEditandoGasto(null)
       obtenerDatos()
     }
@@ -957,7 +1057,7 @@ export default function App() {
     const { error } = await supabase.from('transacciones').delete().eq('id', id)
 
     if (error) {
-      alert('Error al eliminar el mantenimiento: ' + error.message)
+      avisar('Error al eliminar el mantenimiento: ' + error.message)
     } else {
       obtenerDatos()
     }
@@ -965,7 +1065,7 @@ export default function App() {
 
   async function registrarDocumento(e) {
     e.preventDefault()
-    if (!vehiculoDocSeleccionado || !fechaVencimiento) return alert('Diligencia todos los campos')
+    if (!vehiculoDocSeleccionado || !fechaVencimiento) return avisar('Diligencia todos los campos')
 
     const { data: existente } = await supabase
       .from('documentos')
@@ -990,11 +1090,11 @@ export default function App() {
       error = res.error
     }
 
-    if (error) alert('Error: ' + error.message)
+    if (error) avisar('Error: ' + error.message)
     else {
       setFechaVencimiento('')
       obtenerDatos()
-      alert('¡Documento actualizado correctamente!')
+      avisar('¡Documento actualizado correctamente!')
     }
   }
 
@@ -1002,7 +1102,7 @@ export default function App() {
     if (!confirm('¿Deseas eliminar este registro de documento?')) return
 
     const { error } = await supabase.from('documentos').delete().eq('id', id)
-    if (error) alert('Error eliminando documento: ' + error.message)
+    if (error) avisar('Error eliminando documento: ' + error.message)
     else obtenerDatos()
   }
 
@@ -1168,7 +1268,7 @@ export default function App() {
 
     const ventana = window.open('', '_blank')
     if (!ventana) {
-      alert('Tu navegador bloqueó la ventana emergente. Permítela e intenta de nuevo.')
+      avisar('Tu navegador bloqueó la ventana emergente. Permítela e intenta de nuevo.')
       return
     }
     ventana.document.write(`
@@ -1196,7 +1296,7 @@ export default function App() {
         </head>
         <body>
           <div class="header">
-            <h1>🚕 Reporte Financiero de Ganancias Netas</h1>
+            <h1>Reporte Financiero de Ganancias Netas</h1>
             <p>Período: <strong>${escapeHtml(periodoTexto)}</strong> | Vehículo: <strong>${escapeHtml(subtituloVehiculo)}</strong> | Usuario: ${escapeHtml(usuarioNombre)}</p>
           </div>
 
@@ -1215,7 +1315,7 @@ export default function App() {
             </div>
           </div>
 
-          <h3>💵 Detalle de Tarifas (Producido) del Período</h3>
+          <h3>Detalle de Tarifas (Producido) del Período</h3>
           <table>
             <thead>
               <tr>
@@ -1239,7 +1339,7 @@ export default function App() {
             </tbody>
           </table>
 
-          <h3>🛠️ Detalle de Gastos y Mantenimientos del Período</h3>
+          <h3>Detalle de Gastos y Mantenimientos del Período</h3>
           <table>
             <thead>
               <tr>
@@ -1283,12 +1383,14 @@ export default function App() {
   const usuarioNombre = perfilNombre || session.user?.user_metadata?.full_name || session.user?.email?.split('@')[0]
   const usuarioAvatar = perfilAvatarUrl || session.user?.user_metadata?.avatar_url || session.user?.user_metadata?.picture
 
-  const bgMain = darkMode ? 'bg-gray-950 text-gray-100' : 'bg-[#F4F3EE] text-gray-900'
-  const bgCard = darkMode ? 'bg-gray-900 border-gray-800 text-gray-100' : 'bg-white border-gray-200 text-gray-900'
-  const textMuted = darkMode ? 'text-gray-400' : 'text-gray-500'
-  const inputClass = darkMode ? 'w-full p-2.5 border rounded-lg bg-gray-800 border-gray-700 text-gray-100 text-sm outline-none focus:ring-2 focus:ring-yellow-400' : 'w-full p-2.5 border rounded-lg bg-white text-sm outline-none focus:ring-2 focus:ring-yellow-400'
-  const selectClass = darkMode ? 'w-full p-2.5 border rounded-lg bg-gray-800 border-gray-700 text-gray-100 text-sm outline-none focus:ring-2 focus:ring-yellow-400' : 'w-full p-2.5 border rounded-lg bg-white text-sm outline-none focus:ring-2 focus:ring-yellow-400'
-  const rowClass = darkMode ? 'p-3 border rounded-lg bg-gray-800/60 border-gray-800 flex justify-between items-center text-sm' : 'p-3 border rounded-lg bg-gray-50 flex justify-between items-center text-sm'
+  const bgMain = darkMode ? 'bg-black text-white' : 'bg-[#F2F2F7] text-[#1d1d1f]'
+  const bgCard = darkMode ? 'bg-[#1C1C1E] border-[#38383a] text-white' : 'bg-white border-[#E5E5EA] text-[#1d1d1f]'
+  const textMuted = darkMode ? 'text-[#98989f]' : 'text-[#6e6e73]'
+  const inputClass = darkMode ? 'w-full min-h-[44px] p-2.5 border border-transparent rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#007AFF] bg-[#2C2C2E] text-white' : 'w-full min-h-[44px] p-2.5 border border-transparent rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#007AFF] bg-[#F2F2F7] text-[#1d1d1f]'
+  const selectClass = darkMode ? 'w-full min-h-[44px] p-2.5 border border-transparent rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#007AFF] bg-[#2C2C2E] text-white' : 'w-full min-h-[44px] p-2.5 border border-transparent rounded-xl text-sm outline-none focus:ring-2 focus:ring-[#007AFF] bg-[#F2F2F7] text-[#1d1d1f]'
+  const rowClass = darkMode ? 'p-3 rounded-xl bg-[#2C2C2E] flex justify-between items-center text-sm' : 'p-3 rounded-xl bg-[#F2F2F7] flex justify-between items-center text-sm'
+  const cardApple = darkMode ? 'bg-[#1C1C1E]' : 'bg-white'
+  const divisorApple = <div className={`h-px ml-4 ${darkMode ? 'bg-[#38383a]' : 'bg-[#E5E5EA]'}`} />
 
   const itemsMenu = [
     { id: 'inicio', largo: 'Inicio', corto: 'Inicio', icono: <path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /> },
@@ -1307,21 +1409,53 @@ export default function App() {
   }
 
   return (
-    <div className={`min-h-screen font-sans transition-colors duration-200 md:flex ${bgMain}`}>
+    <div className={`min-h-screen antialiased transition-colors duration-200 md:flex ${bgMain}`} style={{ fontFamily: FUENTE_APPLE }}>
+      <style>{CSS_APPLE}</style>
+
+      {/* AVISO TIPO iOS */}
+      {aviso && (
+        <div key={aviso.id} className="fixed top-3 inset-x-3 z-[60] flex justify-center pointer-events-none">
+          <div
+            role="status"
+            className={`aviso-ios pointer-events-auto w-full max-w-md flex items-start gap-3 px-4 py-3 rounded-2xl shadow-2xl backdrop-blur-xl ${
+              darkMode ? 'bg-[#2C2C2E]/95 text-white' : 'bg-white/95 text-[#1d1d1f]'
+            }`}
+          >
+            <span
+              className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center font-bold text-sm ${
+                aviso.tipo === 'ok' ? 'bg-[#34C759] text-black' : aviso.tipo === 'error' ? 'bg-[#FF3B30] text-white' : 'bg-[#FF9500] text-black'
+              }`}
+            >
+              {aviso.tipo === 'ok' ? '✓' : aviso.tipo === 'error' ? '!' : 'i'}
+            </span>
+            <p className="flex-1 min-w-0 pt-0.5 text-sm font-medium whitespace-pre-line break-words">{aviso.texto}</p>
+            <button
+              onClick={() => setAviso(null)}
+              aria-label="Cerrar aviso"
+              className={`min-w-[32px] min-h-[32px] text-lg leading-none ${darkMode ? 'text-[#98989f]' : 'text-[#6e6e73]'}`}
+            >
+              <Icono nombre="cerrar" tam={20} solo />
+            </button>
+          </div>
+        </div>
+      )}
+
       
       {/* MENÚ LATERAL (COMPUTADOR) */}
-      <aside className="hidden md:flex md:flex-col w-60 shrink-0 sticky top-0 h-screen box-border bg-[#16181D] text-white p-5">
-        <div className="text-xl font-extrabold leading-tight mb-6">
-          Gestión<br /><span className="text-yellow-400">de Taxis</span>
+      <aside className={`hidden md:flex md:flex-col w-60 shrink-0 sticky top-0 h-screen box-border p-3 border-r ${darkMode ? 'bg-[#1C1C1E] border-[#38383a]' : 'bg-[#E8E8ED] border-[#d1d1d6]'}`}>
+        <div className={`text-[13px] font-semibold uppercase tracking-wide mx-3 mt-4 mb-3 ${textMuted}`}>
+          Gestión de Taxis
         </div>
 
-        <nav className="flex flex-col gap-1.5">
+        <nav className="flex flex-col gap-1">
           {itemsMenu.map((item) => (
             <button
               key={item.id}
               onClick={() => setTab(item.id)}
-              className={`min-h-[44px] px-3.5 rounded-xl text-sm font-semibold text-left transition ${
-                tab === item.id ? 'bg-yellow-400 text-gray-900' : 'text-gray-300 hover:bg-white/10'
+              className={`min-h-[44px] px-3 rounded-[10px] text-[15px] font-medium text-left transition ${
+                tab === item.id
+                  ? 'bg-[#007AFF] text-white'
+                  : darkMode ? 'text-gray-100 hover:bg-white/10' : 'text-[#1d1d1f] hover:bg-black/5'
               }`}
             >
               {item.largo}
@@ -1329,106 +1463,55 @@ export default function App() {
           ))}
         </nav>
 
-        <div className="mt-auto pt-4 space-y-2">
+        <div className="mt-auto">
           <button
             onClick={() => setTab('perfil')}
-            className="flex items-center gap-3 w-full min-h-[44px] text-left"
+            className={`flex items-center gap-3 w-full min-h-[48px] px-2 rounded-[10px] text-left transition ${darkMode ? 'hover:bg-white/10' : 'hover:bg-black/5'}`}
           >
-            <div className="w-10 h-10 rounded-full bg-yellow-400 text-gray-900 font-extrabold flex items-center justify-center overflow-hidden shrink-0">
+            <span className={`w-9 h-9 rounded-full overflow-hidden shrink-0 flex items-center justify-center font-semibold ${darkMode ? 'bg-[#2C2C2E] text-gray-200' : 'bg-[#D1D1D6] text-[#3a3a3c]'}`}>
               {usuarioAvatar ? (
                 <img src={usuarioAvatar} alt="Perfil" className="w-full h-full object-cover" />
               ) : (
-                <span>{usuarioNombre.charAt(0).toUpperCase()}</span>
+                (usuarioNombre || 'U').charAt(0).toUpperCase()
               )}
-            </div>
-            <span className="min-w-0 text-sm">
-              <span className="block text-xs text-gray-400">Hola,</span>
-              <span className="block font-bold truncate">{usuarioNombre}</span>
             </span>
+            <span className="min-w-0 text-[15px] font-medium truncate">{usuarioNombre}</span>
           </button>
-
-          {esAdmin && (
-            <button
-              onClick={() => setModoSuperAdminActivo(!modoSuperAdminActivo)}
-              className={`w-full min-h-[44px] rounded-xl text-xs font-extrabold border transition ${
-                modoSuperAdminActivo ? 'text-green-400 border-green-500' : 'text-yellow-400 border-gray-700'
-              }`}
-              title="Alternar vista de todos los vehículos o solo los míos"
-            >
-              {modoSuperAdminActivo ? '👑 Admin: ON' : '👑 Admin: OFF'}
-            </button>
-          )}
-
-          <div className="flex gap-2">
-            <button
-              onClick={toggleDarkMode}
-              className="flex-1 min-h-[44px] rounded-xl text-xs font-bold text-yellow-400 border border-gray-700 hover:bg-white/10 transition"
-            >
-              {darkMode ? 'Modo claro' : 'Modo oscuro'}
-            </button>
-            <button
-              onClick={() => supabase.auth.signOut()}
-              className="flex-1 min-h-[44px] rounded-xl text-xs font-bold text-white border border-gray-700 hover:bg-white/10 transition"
-            >
-              Salir
-            </button>
-          </div>
         </div>
       </aside>
 
       <div className="flex-1 min-w-0 p-3 sm:p-6 md:p-8 pb-28 md:pb-8">
 
-      {/* BARRA SUPERIOR (CELULAR) */}
-      <header className="md:hidden max-w-6xl mx-auto mb-4 flex items-center justify-between gap-2">
+      {/* TÍTULO DE LA PÁGINA */}
+      <div className="max-w-6xl mx-auto mb-6 pt-2 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-sm font-extrabold">Gestión de Taxis{esAdmin ? ' 👑' : ''}</div>
-          <p className={`text-xs truncate ${textMuted}`}>
-            Hola, <span className="font-bold">{usuarioNombre}</span>
-          </p>
+          <h1 className="text-[34px] leading-tight font-bold tracking-tight">{titulosTab[tab].titulo}</h1>
+          <p className={`text-[15px] ${textMuted}`}>{titulosTab[tab].sub}</p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {esAdmin && (
+        <div className="flex items-center gap-3 shrink-0">
+          {tab === 'inicio' && (
             <button
-              onClick={() => setModoSuperAdminActivo(!modoSuperAdminActivo)}
-              className={`min-h-[44px] px-3 rounded-xl text-xs font-extrabold bg-[#16181D] border ${
-                modoSuperAdminActivo ? 'text-green-400 border-green-500' : 'text-yellow-400 border-gray-700'
-              }`}
+              onClick={() => setTab('finanzas')}
+              className="min-h-[44px] px-5 rounded-full bg-[#007AFF] hover:bg-[#0A6FE0] text-white text-[15px] font-semibold transition"
             >
-              {modoSuperAdminActivo ? 'Admin: ON' : 'Admin: OFF'}
+              Registrar producido
             </button>
           )}
           <button
-            onClick={toggleDarkMode}
-            className="min-h-[44px] px-3 rounded-xl text-xs font-bold bg-[#16181D] text-yellow-400"
+            onClick={() => setTab('perfil')}
+            aria-label="Mi perfil"
+            className={`md:hidden w-11 h-11 rounded-full overflow-hidden flex items-center justify-center font-semibold ${darkMode ? 'bg-[#2C2C2E] text-gray-200' : 'bg-[#E5E5EA] text-[#3a3a3c]'}`}
           >
-            {darkMode ? 'Claro' : 'Oscuro'}
-          </button>
-          <button
-            onClick={() => supabase.auth.signOut()}
-            className="min-h-[44px] px-3 rounded-xl text-xs font-bold bg-[#16181D] text-white"
-          >
-            Salir
+            {usuarioAvatar ? (
+              <img src={usuarioAvatar} alt="" className="w-full h-full object-cover" />
+            ) : (
+              (usuarioNombre || 'U').charAt(0).toUpperCase()
+            )}
           </button>
         </div>
-      </header>
-
-      {/* TÍTULO DE LA PÁGINA */}
-      <div className="max-w-6xl mx-auto mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold">{titulosTab[tab].titulo}</h1>
-          <p className={`text-sm mt-1 ${textMuted}`}>{titulosTab[tab].sub}</p>
-        </div>
-        {tab === 'inicio' && (
-          <button
-            onClick={() => setTab('finanzas')}
-            className="min-h-[44px] px-5 rounded-xl bg-yellow-400 hover:bg-yellow-500 text-gray-900 text-sm font-semibold transition"
-          >
-            Registrar producido
-          </button>
-        )}
       </div>
 
-      <main className="max-w-6xl mx-auto space-y-6">
+      <main key={tab} className="pagina-ios max-w-6xl mx-auto space-y-6">
 
         {/* 1. PESTAÑA: INICIO / DASHBOARD PRINCIPAL */}
         {tab === 'inicio' && (
@@ -1436,7 +1519,7 @@ export default function App() {
             {documentosProximosVencer.length > 0 && (
               <div className="p-4 rounded-xl border bg-red-950/40 border-red-600 shadow-lg space-y-2">
                 <div className="flex items-center space-x-2">
-                  <span className="text-xl">🚨</span>
+                  <span className="text-xl"><Icono nombre="alerta" tam={22} solo /></span>
                   <h3 className="text-sm font-black text-red-300 uppercase tracking-wide">¡Alerta Urgente: Documentos por Vencer!</h3>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
@@ -1480,10 +1563,10 @@ export default function App() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className={`p-6 rounded-xl shadow ${bgCard}`}>
+              <div className={`p-6 rounded-2xl shadow-sm ${bgCard}`}>
                 <div className="flex justify-between items-center mb-4">
                   <h2 className="text-base font-bold">Mis Taxis ({vehiculos.length})</h2>
-                  <button onClick={() => setTab('flota')} className="text-xs text-yellow-400 font-bold hover:underline">
+                  <button onClick={() => setTab('flota')} className="text-xs text-[#007AFF] font-semibold hover:underline">
                     + Gestionar
                   </button>
                 </div>
@@ -1500,7 +1583,7 @@ export default function App() {
                           </span>
                           {v.esCompartidoConmigo && (
                             <span className="bg-blue-900/60 text-blue-300 font-extrabold text-[10px] px-2 py-0.5 rounded border border-blue-700">
-                              🤝 Compartido contigo
+                              <Icono nombre="compartir" />Compartido contigo
                             </span>
                           )}
                           <p className={`text-xs mt-1 ${textMuted}`}>{v.marca ? `${v.marca} ${v.modelo || ''}` : 'Taxi activo'}</p>
@@ -1517,10 +1600,10 @@ export default function App() {
                 )}
               </div>
 
-              <div className={`p-6 rounded-xl shadow ${bgCard}`}>
+              <div className={`p-6 rounded-2xl shadow-sm ${bgCard}`}>
                 <div className="flex justify-between items-center mb-4">
-                  <h2 className="text-base font-bold">📋 Movimientos Recientes</h2>
-                  <button onClick={() => setTab('finanzas')} className="text-xs text-yellow-400 font-bold hover:underline">
+                  <h2 className="text-base font-bold"><Icono nombre="documento" />Movimientos Recientes</h2>
+                  <button onClick={() => setTab('finanzas')} className="text-xs text-[#007AFF] font-semibold hover:underline">
                     + Registrar
                   </button>
                 </div>
@@ -1552,9 +1635,9 @@ export default function App() {
         {tab === 'finanzas' && (
           <div className="space-y-6">
             {/* CONTROLES PARA EXPORTAR PDF */}
-            <div className={`p-4 rounded-xl shadow border flex flex-col sm:flex-row justify-between items-center gap-3 ${bgCard}`}>
+            <div className={`p-4 rounded-2xl shadow-sm border flex flex-col sm:flex-row justify-between items-center gap-3 ${bgCard}`}>
               <div className="flex items-center space-x-2 w-full sm:w-auto">
-                <span className="text-xs font-bold whitespace-hidden sm:whitespace-nowrap">🚕 Filtrar PDF por Taxi:</span>
+                <span className="text-xs font-bold whitespace-hidden sm:whitespace-nowrap"><Icono nombre="taxi" />Filtrar PDF por Taxi:</span>
                 <select
                   value={vehiculoFiltroPDF}
                   onChange={(e) => setVehiculoFiltroPDF(e.target.value)}
@@ -1571,13 +1654,13 @@ export default function App() {
                 onClick={exportarReportePDF}
                 className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2.5 rounded-lg text-xs transition flex items-center justify-center space-x-1.5 shadow"
               >
-                <span>📄 Exportar Reporte PDF {rangoValido ? 'del Rango' : 'del Mes'}</span>
+                <span><Icono nombre="documento" />Exportar Reporte PDF {rangoValido ? 'del Rango' : 'del Mes'}</span>
               </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className={`p-5 rounded-xl shadow border-t-4 border-green-500 ${bgCard}`}>
-                <h2 className="text-base font-bold mb-3">💵 Registrar Tarifa Diaria</h2>
+              <div className={`p-5 rounded-2xl shadow-sm ${bgCard}`}>
+                <h2 className="text-base font-bold mb-3"><Icono nombre="dinero" />Registrar Tarifa Diaria</h2>
                 <form onSubmit={registrarProducido} className="space-y-3">
                   <select
                     value={vehiculoSeleccionado}
@@ -1607,7 +1690,7 @@ export default function App() {
                         }}
                         className="w-4 h-4 accent-blue-500 rounded cursor-pointer"
                       />
-                      <span className="text-xs font-bold">🚘 Pico y Placa ($0)</span>
+                      <span className="text-xs font-bold"><Icono nombre="taxi" />Pico y Placa ($0)</span>
                     </label>
 
                     <label className={`flex items-center space-x-2 p-2.5 rounded-lg border cursor-pointer transition ${esDomingoFestivo ? 'bg-amber-900/40 border-amber-500 text-amber-300' : (darkMode ? 'bg-gray-800 border-gray-700' : 'bg-gray-50 border-gray-200')}`}>
@@ -1620,7 +1703,7 @@ export default function App() {
                         }}
                         className="w-4 h-4 accent-amber-500 rounded cursor-pointer"
                       />
-                      <span className="text-xs font-bold">🎉 Domingo / Festivo</span>
+                      <span className="text-xs font-bold"><Icono nombre="sol" />Domingo / Festivo</span>
                     </label>
                   </div>
 
@@ -1660,8 +1743,8 @@ export default function App() {
                 </form>
               </div>
 
-              <div className={`p-5 rounded-xl shadow border-t-4 border-purple-500 ${bgCard}`}>
-                <h2 className="text-base font-bold mb-3">🛠️ Registrar Mantenimiento / Gasto</h2>
+              <div className={`p-5 rounded-2xl shadow-sm ${bgCard}`}>
+                <h2 className="text-base font-bold mb-3"><Icono nombre="herramienta" />Registrar Mantenimiento / Gasto</h2>
                 <form onSubmit={registrarGasto} className="space-y-3">
                   <select
                     value={vehiculoGastoSeleccionado}
@@ -1714,7 +1797,7 @@ export default function App() {
                   />
 
                   <div className="space-y-1">
-                    <label className="block text-xs font-bold text-gray-400">📸 Factura o Recibo (Opcional)</label>
+                    <label className="block text-xs font-bold text-gray-400"><Icono nombre="camara" />Factura o Recibo (Opcional)</label>
                     <input
                       type="file"
                       accept="image/*"
@@ -1734,9 +1817,9 @@ export default function App() {
             </div>
 
             {/* CALENDARIO DE TARIFAS Y RESUMEN DEL MES SELECCIONADO */}
-            <div className={`p-6 rounded-xl shadow border-t-4 border-green-500 ${bgCard}`}>
+            <div className={`p-6 rounded-2xl shadow-sm ${bgCard}`}>
               <div className="flex flex-col sm:flex-row justify-between items-center mb-6 gap-3">
-                <h2 className="text-lg font-bold">📅 Calendario y Resumen de Tarifas</h2>
+                <h2 className="text-lg font-bold"><Icono nombre="calendario" />Calendario y Resumen de Tarifas</h2>
                 <div className="flex items-center space-x-3">
                   <button
                     onClick={() => cambiarMesCalendario(-1)}
@@ -1773,10 +1856,10 @@ export default function App() {
               </div>
 
               {/* CÁLCULO POR RANGO DE DÍAS */}
-              <div className={`mb-6 p-4 rounded-xl border ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-yellow-50 border-yellow-200'}`}>
+              <div className={`mb-6 p-4 rounded-xl border ${darkMode ? 'bg-[#2C2C2E] border-[#38383a]' : 'bg-[#007AFF]/5 border-[#007AFF]/20'}`}>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-sm font-extrabold">📐 Calcular por rango de días</h3>
+                    <h3 className="text-sm font-extrabold"><Icono nombre="regla" />Calcular por rango de días</h3>
                     <p className={`text-xs ${textMuted}`}>
                       {modoRango
                         ? 'Toca el primer día y luego el último día en el calendario, o elige las fechas abajo.'
@@ -1786,7 +1869,7 @@ export default function App() {
                   <div className="flex gap-2">
                     <button
                       onClick={() => setModoRango(!modoRango)}
-                      className={`min-h-[44px] px-4 rounded-lg text-xs font-bold transition ${modoRango ? 'bg-yellow-400 text-gray-900' : 'bg-gray-800 text-yellow-400 hover:bg-gray-700'}`}
+                      className={`min-h-[44px] px-4 rounded-lg text-xs font-bold transition ${modoRango ? 'bg-[#007AFF] text-white' : 'bg-[#007AFF]/15 text-[#007AFF] hover:bg-[#007AFF]/25'}`}
                     >
                       {modoRango ? 'Salir del modo rango' : 'Activar modo rango'}
                     </button>
@@ -1895,18 +1978,10 @@ export default function App() {
 
                   const esExtremoRango = modoRango && (fechaStr === rangoInicio || fechaStr === rangoFin)
                   const dentroDelRango = rangoValido && fechaStr >= rangoInicio && fechaStr <= rangoFin
-                  const resaltadoRango = esExtremoRango ? 'ring-4 ring-yellow-400' : dentroDelRango ? 'ring-2 ring-yellow-400/70' : ''
 
-                  let puntoColor = 'bg-gray-500'
-                  let estadoBorde = darkMode ? 'border-gray-800 bg-gray-900/40' : 'border-gray-200 bg-white'
-
-                  if (totalDia > 0) {
-                    puntoColor = 'bg-green-500 shadow-green-500/50 shadow-md'
-                    estadoBorde = darkMode ? 'border-green-800/60 bg-green-950/20' : 'border-green-200 bg-green-50/50'
-                  } else if (esDiaPicoYPlaca) {
-                    puntoColor = 'bg-blue-500 shadow-blue-500/50 shadow-md'
-                    estadoBorde = darkMode ? 'border-blue-800/60 bg-blue-950/30' : 'border-blue-200 bg-blue-50/60'
-                  }
+                  const esHoy = fechaStr === obtenerFechaColombia()
+                  const puntoColor = totalDia > 0 ? 'bg-[#34C759]' : esDiaPicoYPlaca ? 'bg-[#007AFF]' : 'bg-transparent'
+                  const montoCorto = totalDia >= 1000000 ? `$${(totalDia / 1000000).toFixed(1)}M` : `$${Math.round(totalDia / 1000)}k`
 
                   return (
                     <div
@@ -1914,25 +1989,27 @@ export default function App() {
                       onClick={() => modoRango
                         ? clickDiaRango(fechaStr)
                         : setDiaSeleccionadoModal({ fecha: fechaStr, registros: registrosDia, total: totalDia, esPicoYPlaca: esDiaPicoYPlaca })}
-                      className={`h-16 sm:h-20 p-2 rounded-xl border flex flex-col justify-between cursor-pointer transition transform hover:scale-105 ${estadoBorde} ${resaltadoRango}`}
+                      className={`h-16 sm:h-20 pt-1 flex flex-col items-center justify-start gap-0.5 rounded-xl cursor-pointer transition active:scale-95 ${darkMode ? 'hover:bg-white/5' : 'hover:bg-black/5'}`}
                     >
-                      <div className="flex justify-between items-center">
-                        <span className="font-extrabold text-xs sm:text-sm">{diaNum}</span>
-                        <span className={`w-2.5 h-2.5 rounded-full ${puntoColor}`}></span>
-                      </div>
-                      <div className="text-right">
-                        {totalDia > 0 ? (
-                          <span className="text-[10px] sm:text-xs font-black text-green-400 block truncate">
-                            ${totalDia.toLocaleString()}
-                          </span>
-                        ) : esDiaPicoYPlaca ? (
-                          <span className="text-[9px] sm:text-[10px] font-black text-blue-400 block truncate">
-                            🚘 Pico y Placa
-                          </span>
-                        ) : (
-                          <span className={`text-[10px] ${textMuted} block`}>$0</span>
-                        )}
-                      </div>
+                      <span
+                        className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-sm sm:text-base ${
+                          esExtremoRango ? 'bg-[#007AFF] text-white font-semibold'
+                            : dentroDelRango ? 'bg-[#007AFF]/15 text-[#007AFF] font-semibold'
+                            : esHoy ? 'text-[#FF3B30] font-bold'
+                            : 'font-medium'
+                        }`}
+                      >
+                        {diaNum}
+                      </span>
+                      <span className={`w-1.5 h-1.5 rounded-full ${puntoColor}`}></span>
+                      {totalDia > 0 ? (
+                        <span className={`text-[10px] sm:text-xs font-semibold truncate max-w-full ${darkMode ? 'text-[#32D74B]' : 'text-[#1E7A3C]'}`}>
+                          <span className="sm:hidden">{montoCorto}</span>
+                          <span className="hidden sm:inline">${totalDia.toLocaleString()}</span>
+                        </span>
+                      ) : esDiaPicoYPlaca ? (
+                        <span className="text-[9px] sm:text-[10px] font-semibold text-[#007AFF] truncate max-w-full">Pico y Placa</span>
+                      ) : null}
                     </div>
                   )
                 })}
@@ -1940,10 +2017,10 @@ export default function App() {
             </div>
 
             {/* HISTORIAL DE MANTENIMIENTOS Y REPUESTOS (CON FACTURA) */}
-            <div className={`p-6 rounded-xl shadow border-t-4 border-purple-500 ${bgCard}`}>
+            <div className={`p-6 rounded-2xl shadow-sm ${bgCard}`}>
               <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
                 <div>
-                  <h2 className="text-lg font-bold">🛠️ Historial de Mantenimientos y Repuestos</h2>
+                  <h2 className="text-lg font-bold"><Icono nombre="herramienta" />Historial de Mantenimientos y Repuestos</h2>
                   <p className={`text-xs mt-0.5 ${textMuted}`}>Total invertido este mes: <span className="font-black text-red-400">${totalGastMesSel.toLocaleString()}</span></p>
                 </div>
                 <span className="text-xs text-purple-300 font-bold bg-purple-900/50 px-3 py-1.5 rounded-full border border-purple-700 shadow-sm">
@@ -1953,7 +2030,7 @@ export default function App() {
 
               <div className={`grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 p-3 rounded-xl border ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-purple-50 border-purple-100'}`}>
                 <div>
-                  <label className="block text-xs font-bold mb-1">🔍 Buscar Nota o Placa</label>
+                  <label className="block text-xs font-bold mb-1"><Icono nombre="lupa" />Buscar Nota o Placa</label>
                   <input
                     type="text"
                     placeholder="Ej: pastillas, TEP048..."
@@ -1964,7 +2041,7 @@ export default function App() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold mb-1">🏷️ Categoría</label>
+                  <label className="block text-xs font-bold mb-1"><Icono nombre="etiqueta" />Categoría</label>
                   <select
                     value={filtroMantenimientoCategoria}
                     onChange={(e) => setFiltroMantenimientoCategoria(e.target.value)}
@@ -1980,7 +2057,7 @@ export default function App() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold mb-1">📅 Mes / Período</label>
+                  <label className="block text-xs font-bold mb-1"><Icono nombre="calendario" />Mes / Período</label>
                   <select
                     value={filtroMantenimientoMes}
                     onChange={(e) => setFiltroMantenimientoMes(e.target.value)}
@@ -2003,7 +2080,7 @@ export default function App() {
                     return (
                       <div key={fecha} className={`border rounded-xl p-4 ${darkMode ? 'bg-gray-800/60 border-gray-700' : 'bg-purple-50/40'}`}>
                         <div className="flex justify-between items-center border-b border-purple-700 pb-2 mb-3">
-                          <span className="font-extrabold text-sm">📆 Fecha Mantenimiento: {fecha}</span>
+                          <span className="font-extrabold text-sm"><Icono nombre="calendario" />Fecha Mantenimiento: {fecha}</span>
                           <span className="bg-purple-900/50 text-purple-300 font-black text-xs sm:text-sm px-3 py-1 rounded-full border border-purple-700">
                             Subtotal: ${totalGastoDia.toLocaleString()}
                           </span>
@@ -2029,7 +2106,7 @@ export default function App() {
                                         rel="noopener noreferrer"
                                         className="text-xs bg-blue-900/65 hover:bg-blue-800 text-blue-200 px-2.5 py-1 rounded-md font-bold transition flex items-center space-x-1 border border-blue-700 shadow-sm"
                                       >
-                                        <span>🖼️ Ver Factura</span>
+                                        <span><Icono nombre="imagen" />Ver Factura</span>
                                       </a>
                                       <button
                                         type="button"
@@ -2037,7 +2114,7 @@ export default function App() {
                                         className="text-[11px] text-red-300 hover:text-red-100 underline font-semibold transition"
                                         title="Borrar foto de factura"
                                       >
-                                        🗑️ Quitar foto
+                                        <Icono nombre="papelera" />Quitar foto
                                       </button>
                                     </>
                                   ) : (
@@ -2046,7 +2123,7 @@ export default function App() {
                                       onClick={() => setModalFacturaItem(item)}
                                       className="text-xs bg-purple-900/60 hover:bg-purple-800 text-purple-200 px-2.5 py-1 rounded-md font-bold transition flex items-center space-x-1 border border-purple-700 shadow-sm"
                                     >
-                                      <span>📸 Agregar Factura</span>
+                                      <span><Icono nombre="camara" />Agregar Factura</span>
                                     </button>
                                   )}
                                 </div>
@@ -2054,17 +2131,17 @@ export default function App() {
 
                               <div className="flex items-center space-x-2">
                                 <span className="font-bold text-red-400">-${Number(item.monto).toLocaleString()}</span>
-                                <button
+                                <button aria-label="Editar"
                                   onClick={() => abrirEdicionMantenimiento(item)}
-                                  className="bg-yellow-400 hover:bg-yellow-500 text-gray-950 px-2 py-1 rounded text-xs font-bold transition shadow-sm"
+                                  className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] bg-[#007AFF] hover:bg-[#0A6FE0] text-white px-2 py-1 rounded text-xs font-bold transition shadow-sm"
                                 >
-                                  ✏️
+                                  <Icono nombre="lapiz" tam={18} solo />
                                 </button>
-                                <button
+                                <button aria-label="Eliminar"
                                   onClick={() => eliminarMantenimiento(item.id)}
-                                  className="bg-red-900/50 hover:bg-red-900 text-red-300 px-2 py-1 rounded text-xs font-bold transition border border-red-700 shadow-sm"
+                                  className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] bg-[#FF3B30]/15 hover:bg-[#FF3B30]/25 text-[#D70015] px-2 py-1 rounded text-xs font-bold transition"
                                 >
-                                  🗑️
+                                  <Icono nombre="papelera" tam={18} solo />
                                 </button>
                               </div>
                             </div>
@@ -2083,8 +2160,8 @@ export default function App() {
         {tab === 'flota' && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className={`p-6 rounded-xl shadow border-t-4 border-yellow-400 ${bgCard}`}>
-                <h2 className="text-lg font-bold mb-4">➕ Agregar Nuevo Taxi</h2>
+              <div className={`p-6 rounded-2xl shadow-sm ${bgCard}`}>
+                <h2 className="text-lg font-bold mb-4"><Icono nombre="mas" />Agregar Nuevo Taxi</h2>
                 <form onSubmit={agregarVehiculo} className="space-y-3">
                   <input
                     type="text"
@@ -2112,15 +2189,15 @@ export default function App() {
                   </div>
                   <button
                     type="submit"
-                    className="w-full bg-yellow-400 hover:bg-yellow-500 text-gray-950 font-bold p-2.5 rounded-lg text-sm transition"
+                    className="w-full bg-[#007AFF] hover:bg-[#0A6FE0] text-white font-bold p-2.5 rounded-lg text-sm transition"
                   >
                     Guardar Taxi
                   </button>
                 </form>
               </div>
 
-              <div className={`p-6 rounded-xl shadow border-t-4 border-orange-400 ${bgCard}`}>
-                <h2 className="text-lg font-bold mb-4">👤 Registrar Conductor</h2>
+              <div className={`p-6 rounded-2xl shadow-sm ${bgCard}`}>
+                <h2 className="text-lg font-bold mb-4"><Icono nombre="usuario" />Registrar Conductor</h2>
                 <form onSubmit={agregarConductor} className="space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <input
@@ -2173,8 +2250,8 @@ export default function App() {
               </div>
             </div>
 
-            <div className={`p-6 rounded-xl shadow ${bgCard}`}>
-              <h2 className="text-lg font-bold mb-4">👤 Conductores ({conductoresVisibles.length})</h2>
+            <div className={`p-6 rounded-2xl shadow-sm ${bgCard}`}>
+              <h2 className="text-lg font-bold mb-4"><Icono nombre="usuario" />Conductores ({conductoresVisibles.length})</h2>
               {errorConductores && (
                 <p className="text-sm font-semibold text-red-500 mb-3">
                   No se pudieron cargar los conductores: {errorConductores}
@@ -2225,15 +2302,15 @@ export default function App() {
               )}
             </div>
 
-            <div className={`p-6 rounded-xl shadow ${bgCard}`}>
-              <h2 className="text-lg font-bold mb-4">🚕 Administrar Vehículos ({vehiculos.length})</h2>
+            <div className={`p-6 rounded-2xl shadow-sm ${bgCard}`}>
+              <h2 className="text-lg font-bold mb-4"><Icono nombre="taxi" />Administrar Vehículos ({vehiculos.length})</h2>
               {vehiculos.length === 0 ? (
                 <p className={`text-sm ${textMuted}`}>No hay vehículos registrados ni compartidos contigo.</p>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {vehiculos.map((v) => {
                     return (
-                      <div key={v.id} className={`p-4 border rounded-xl flex justify-between items-center transition hover:border-yellow-400 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-gray-50'}`}>
+                      <div key={v.id} className={`p-4 border rounded-2xl flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 transition hover:border-[#007AFF] ${darkMode ? 'bg-[#2C2C2E] border-transparent' : 'bg-[#F2F2F7] border-transparent'}`}>
                         <div className="cursor-pointer flex items-center gap-3 min-w-0" onClick={() => setVehiculoDetalle(v)}>
                           <MiniaturaCarro marca={v.marca} modelo={v.modelo} className="w-20 h-10 shrink-0" />
                           <div className="space-y-1 min-w-0">
@@ -2243,48 +2320,48 @@ export default function App() {
                             </span>
                             {v.esCompartidoConmigo && (
                               <span className="bg-blue-900/70 text-blue-300 font-extrabold text-[10px] px-2 py-0.5 rounded border border-blue-700 shadow-sm">
-                                🤝 Compartido contigo
+                                <Icono nombre="compartir" />Compartido contigo
                               </span>
                             )}
                           </div>
                           <p className={`text-xs ${textMuted}`}>{v.marca ? `${v.marca} ${v.modelo || ''}` : 'Taxi sin detalles'}</p>
-                          <p className="text-[11px] text-yellow-400 font-bold">📊 Toca para ver reporte financiero ➔</p>
+                          <p className="text-[11px] text-[#007AFF] font-semibold"><Icono nombre="grafica" />Toca para ver reporte financiero<Icono nombre="flecha" tam={12} solo className="ml-0.5" /></p>
                           </div>
                         </div>
 
-                        <div className="flex items-center space-x-1.5">
+                        <div className="flex items-center justify-between sm:justify-end gap-2">
                           <select
                             value={v.estado || 'Activo'}
                             onChange={(e) => cambiarEstadoVehiculo(v.id, e.target.value)}
                             className={`text-xs font-bold p-1.5 border rounded-lg outline-none ${darkMode ? 'bg-gray-900 border-gray-700 text-gray-100' : 'bg-white'}`}
                           >
-                            <option value="Activo">🟢 Activo</option>
-                            <option value="En Taller">🟡 En Taller</option>
-                            <option value="Inactivo">🔴 Inactivo</option>
+                            <option value="Activo">Activo</option>
+                            <option value="En Taller">En Taller</option>
+                            <option value="Inactivo">Inactivo</option>
                           </select>
 
                           <button
                             onClick={() => abrirEdicionVehiculo(v)}
-                            className="bg-yellow-400 hover:bg-yellow-500 text-gray-950 p-1.5 rounded-lg text-xs font-bold transition shadow-sm"
+                            className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] bg-[#007AFF] hover:bg-[#0A6FE0] text-white p-1.5 rounded-lg text-xs font-bold transition shadow-sm"
                             title="Editar vehículo"
                           >
-                            ✏️
+                            <Icono nombre="lapiz" tam={18} solo />
                           </button>
 
                           <button
                             onClick={() => setVehiculoDetalle(v)}
-                            className="bg-blue-600 hover:bg-blue-700 text-white p-1.5 rounded-lg text-xs font-bold transition shadow-sm"
+                            className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] bg-blue-600 hover:bg-blue-700 text-white p-1.5 rounded-lg text-xs font-bold transition shadow-sm"
                             title="Ver detalles y compartir"
                           >
-                            👁️
+                            <Icono nombre="ojo" tam={18} solo />
                           </button>
 
                           <button
                             onClick={() => eliminarVehiculo(v)}
-                            className="bg-red-900/50 hover:bg-red-900 text-red-300 p-1.5 rounded-lg text-xs font-bold transition border border-red-700"
+                            className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] bg-[#FF3B30]/15 hover:bg-[#FF3B30]/25 text-[#D70015] p-1.5 rounded-lg text-xs font-bold transition"
                             title={v.esCompartidoConmigo ? 'Quitar de mi lista' : 'Eliminar vehículo'}
                           >
-                            🗑️
+                            <Icono nombre="papelera" tam={18} solo />
                           </button>
                         </div>
                       </div>
@@ -2298,15 +2375,15 @@ export default function App() {
 
         {/* MODAL EDITAR CARACTERÍSTICAS DEL VEHÍCULO */}
         {editandoConductor && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className={`w-full max-w-md p-6 rounded-2xl shadow-2xl border space-y-4 ${bgCard}`}>
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-end md:items-center justify-center md:p-4 z-50">
+            <div className={`hoja-ios w-full max-w-md p-6 pb-10 md:pb-6 rounded-t-3xl md:rounded-2xl shadow-2xl border max-h-[92vh] overflow-y-auto space-y-4 ${bgCard}`}>
               <div className="flex justify-between items-center border-b pb-3">
-                <h3 className="text-base font-extrabold">✏️ Editar Conductor</h3>
-                <button
+                <h3 className="text-base font-extrabold"><Icono nombre="lapiz" />Editar Conductor</h3>
+                <button aria-label="Cerrar"
                   onClick={() => setEditandoConductor(null)}
                   className="min-h-[44px] min-w-[44px] text-gray-400 hover:text-gray-100 font-bold text-lg"
                 >
-                  ✕
+                  <Icono nombre="cerrar" tam={20} solo />
                 </button>
               </div>
 
@@ -2368,7 +2445,7 @@ export default function App() {
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 min-h-[44px] bg-yellow-400 hover:bg-yellow-500 text-gray-950 font-bold p-2.5 rounded-lg text-sm transition"
+                    className="flex-1 min-h-[44px] bg-[#007AFF] hover:bg-[#0A6FE0] text-white font-bold p-2.5 rounded-lg text-sm transition"
                   >
                     Guardar Cambios
                   </button>
@@ -2379,15 +2456,15 @@ export default function App() {
         )}
 
         {editandoVehiculo && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className={`w-full max-w-md p-6 rounded-2xl shadow-2xl border space-y-4 ${bgCard}`}>
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-end md:items-center justify-center md:p-4 z-50">
+            <div className={`hoja-ios w-full max-w-md p-6 pb-10 md:pb-6 rounded-t-3xl md:rounded-2xl shadow-2xl border max-h-[92vh] overflow-y-auto space-y-4 ${bgCard}`}>
               <div className="flex justify-between items-center border-b pb-3">
-                <h3 className="text-base font-extrabold">✏️ Editar Taxi ({editandoVehiculo.placa})</h3>
-                <button
+                <h3 className="text-base font-extrabold"><Icono nombre="lapiz" />Editar Taxi ({editandoVehiculo.placa})</h3>
+                <button aria-label="Cerrar"
                   onClick={() => setEditandoVehiculo(null)}
-                  className="text-gray-400 hover:text-gray-100 font-bold text-lg"
+                  className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] text-gray-400 hover:text-gray-100 font-bold text-lg"
                 >
-                  ✕
+                  <Icono nombre="cerrar" tam={20} solo />
                 </button>
               </div>
 
@@ -2434,7 +2511,7 @@ export default function App() {
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 bg-yellow-400 hover:bg-yellow-500 text-gray-950 font-bold p-2.5 rounded-lg text-sm transition"
+                    className="flex-1 bg-[#007AFF] hover:bg-[#0A6FE0] text-white font-bold p-2.5 rounded-lg text-sm transition"
                   >
                     Guardar Cambios
                   </button>
@@ -2446,8 +2523,8 @@ export default function App() {
 
         {/* MODAL DETALLE DE VEHÍCULO Y REPORTE FINANCIERO */}
         {vehiculoDetalle && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className={`w-full max-w-lg p-6 rounded-2xl shadow-2xl border space-y-5 max-h-[90vh] overflow-y-auto ${bgCard}`}>
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-end md:items-center justify-center md:p-4 z-50">
+            <div className={`hoja-ios w-full max-w-lg p-6 pb-10 md:pb-6 rounded-t-3xl md:rounded-2xl shadow-2xl border max-h-[92vh] overflow-y-auto space-y-5 ${bgCard}`}>
               <div className="flex justify-between items-center border-b pb-3">
                 <div className="flex items-center space-x-2">
                   <span className="bg-yellow-400 text-gray-950 font-extrabold px-3 py-1 rounded text-base tracking-wider">
@@ -2459,11 +2536,11 @@ export default function App() {
                     {vehiculoDetalle.estado || 'Activo'}
                   </span>
                 </div>
-                <button
+                <button aria-label="Cerrar"
                   onClick={() => setVehiculoDetalle(null)}
-                  className="text-gray-400 hover:text-gray-100 font-bold text-xl px-2"
+                  className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] text-gray-400 hover:text-gray-100 font-bold text-xl px-2"
                 >
-                  ✕
+                  <Icono nombre="cerrar" tam={20} solo />
                 </button>
               </div>
 
@@ -2475,7 +2552,7 @@ export default function App() {
               </div>
 
               <div className="p-4 border rounded-xl bg-blue-950/30 border-blue-800 space-y-2">
-                <h4 className="text-xs font-extrabold text-blue-300 uppercase tracking-wide">🤝 Compartir este taxi con otro usuario</h4>
+                <h4 className="text-xs font-extrabold text-blue-300 uppercase tracking-wide"><Icono nombre="compartir" />Compartir este taxi con otro usuario</h4>
                 <p className={`text-xs ${textMuted}`}>Ingresa el correo del usuario registrado para darle acceso a ver y gestionar este taxi.</p>
                 <form onSubmit={compartirVehiculo} className="flex gap-2 pt-1">
                   <input
@@ -2507,7 +2584,7 @@ export default function App() {
 
                 return (
                   <div className="space-y-3">
-                    <h4 className="text-sm font-bold">📊 Reporte Financiero General</h4>
+                    <h4 className="text-sm font-bold"><Icono nombre="grafica" />Reporte Financiero General</h4>
                     <div className="grid grid-cols-3 gap-2 text-center">
                       <div className="p-3 bg-green-950/30 border border-green-800 rounded-xl">
                         <p className={`text-[10px] font-semibold uppercase ${textMuted}`}>Producido</p>
@@ -2528,7 +2605,7 @@ export default function App() {
 
               <button
                 onClick={() => setVehiculoDetalle(null)}
-                className="w-full bg-yellow-400 hover:bg-yellow-500 text-gray-950 font-bold p-2.5 rounded-lg text-sm transition"
+                className="w-full bg-[#007AFF] hover:bg-[#0A6FE0] text-white font-bold p-2.5 rounded-lg text-sm transition"
               >
                 Cerrar
               </button>
@@ -2538,24 +2615,24 @@ export default function App() {
 
         {/* MODAL DETALLE DE DÍA DEL CALENDARIO */}
         {diaSeleccionadoModal && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className={`w-full max-w-lg p-6 rounded-2xl shadow-2xl border space-y-4 ${bgCard}`}>
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-end md:items-center justify-center md:p-4 z-50">
+            <div className={`hoja-ios w-full max-w-lg p-6 pb-10 md:pb-6 rounded-t-3xl md:rounded-2xl shadow-2xl border max-h-[92vh] overflow-y-auto space-y-4 ${bgCard}`}>
               <div className="flex justify-between items-center border-b pb-3">
                 <div>
-                  <h3 className="text-base font-black">📅 Tarifas del {diaSeleccionadoModal.fecha}</h3>
+                  <h3 className="text-base font-black"><Icono nombre="calendario" />Tarifas del {diaSeleccionadoModal.fecha}</h3>
                   <p className={`text-xs ${textMuted}`}>Total producido este día: <span className="text-green-400 font-extrabold">${diaSeleccionadoModal.total.toLocaleString()}</span></p>
                 </div>
-                <button
+                <button aria-label="Cerrar"
                   onClick={() => setDiaSeleccionadoModal(null)}
-                  className="text-gray-400 hover:text-gray-100 font-bold text-xl px-2"
+                  className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] text-gray-400 hover:text-gray-100 font-bold text-xl px-2"
                 >
-                  ✕
+                  <Icono nombre="cerrar" tam={20} solo />
                 </button>
               </div>
 
               {diaSeleccionadoModal.registros.length === 0 ? (
                 <div className="py-6 text-center space-y-2">
-                  <span className="text-3xl">📭</span>
+                  <span className="text-3xl"><Icono nombre="vacio" tam={36} solo /></span>
                   <p className={`text-sm ${textMuted}`}>No hay registros de tarifa para este día.</p>
                 </div>
               ) : (
@@ -2568,17 +2645,17 @@ export default function App() {
                       </div>
                       <div className="flex items-center space-x-2">
                         <span className="font-black text-sm text-green-400">+${Number(r.monto).toLocaleString()}</span>
-                        <button
+                        <button aria-label="Editar"
                           onClick={() => abrirEdicionProducido(r)}
-                          className="bg-yellow-400 hover:bg-yellow-500 text-gray-950 p-1.5 rounded-lg font-bold text-xs"
+                          className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] bg-[#007AFF] hover:bg-[#0A6FE0] text-white p-1.5 rounded-lg font-bold text-xs"
                         >
-                          ✏️
+                          <Icono nombre="lapiz" tam={18} solo />
                         </button>
-                        <button
+                        <button aria-label="Eliminar"
                           onClick={() => eliminarProducido(r.id, r.vehiculos?.placa)}
-                          className="bg-red-900/50 hover:bg-red-900 text-red-300 p-1.5 rounded-lg font-bold text-xs border border-red-700"
+                          className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] bg-[#FF3B30]/15 hover:bg-[#FF3B30]/25 text-[#D70015] p-1.5 rounded-lg font-bold text-xs"
                         >
-                          🗑️
+                          <Icono nombre="papelera" tam={18} solo />
                         </button>
                       </div>
                     </div>
@@ -2588,7 +2665,7 @@ export default function App() {
 
               <button
                 onClick={() => setDiaSeleccionadoModal(null)}
-                className="w-full bg-yellow-400 hover:bg-yellow-500 text-gray-950 font-bold p-2.5 rounded-lg text-sm transition"
+                className="w-full bg-[#007AFF] hover:bg-[#0A6FE0] text-white font-bold p-2.5 rounded-lg text-sm transition"
               >
                 Cerrar
               </button>
@@ -2598,15 +2675,15 @@ export default function App() {
 
         {/* MODAL EDITAR TARIFA */}
         {editandoProducido && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className={`w-full max-w-md p-6 rounded-2xl shadow-2xl border space-y-4 ${bgCard}`}>
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-end md:items-center justify-center md:p-4 z-50">
+            <div className={`hoja-ios w-full max-w-md p-6 pb-10 md:pb-6 rounded-t-3xl md:rounded-2xl shadow-2xl border max-h-[92vh] overflow-y-auto space-y-4 ${bgCard}`}>
               <div className="flex justify-between items-center border-b pb-3">
-                <h3 className="text-base font-extrabold">✏️ Editar Registro de Tarifa</h3>
-                <button
+                <h3 className="text-base font-extrabold"><Icono nombre="lapiz" />Editar Registro de Tarifa</h3>
+                <button aria-label="Cerrar"
                   onClick={() => setEditandoProducido(null)}
-                  className="text-gray-400 hover:text-gray-100 font-bold text-lg"
+                  className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] text-gray-400 hover:text-gray-100 font-bold text-lg"
                 >
-                  ✕
+                  <Icono nombre="cerrar" tam={20} solo />
                 </button>
               </div>
 
@@ -2691,7 +2768,7 @@ export default function App() {
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 bg-yellow-400 hover:bg-yellow-500 text-gray-950 font-bold p-2.5 rounded-lg text-sm transition"
+                    className="flex-1 bg-[#007AFF] hover:bg-[#0A6FE0] text-white font-bold p-2.5 rounded-lg text-sm transition"
                   >
                     Guardar Cambios
                   </button>
@@ -2703,15 +2780,15 @@ export default function App() {
 
         {/* MODAL EDITAR MANTENIMIENTO */}
         {editandoGasto && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className={`w-full max-w-md p-6 rounded-2xl shadow-2xl border space-y-4 ${bgCard}`}>
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-end md:items-center justify-center md:p-4 z-50">
+            <div className={`hoja-ios w-full max-w-md p-6 pb-10 md:pb-6 rounded-t-3xl md:rounded-2xl shadow-2xl border max-h-[92vh] overflow-y-auto space-y-4 ${bgCard}`}>
               <div className="flex justify-between items-center border-b pb-3">
-                <h3 className="text-base font-extrabold">✏️ Editar Mantenimiento / Gasto</h3>
-                <button
+                <h3 className="text-base font-extrabold"><Icono nombre="lapiz" />Editar Mantenimiento / Gasto</h3>
+                <button aria-label="Cerrar"
                   onClick={() => setEditandoGasto(null)}
-                  className="text-gray-400 hover:text-gray-100 font-bold text-lg"
+                  className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] text-gray-400 hover:text-gray-100 font-bold text-lg"
                 >
-                  ✕
+                  <Icono nombre="cerrar" tam={20} solo />
                 </button>
               </div>
 
@@ -2799,18 +2876,18 @@ export default function App() {
 
         {/* MODAL AGREGAR / SUBIR FACTURA A GASTO EXISTENTE */}
         {modalFacturaItem && (
-          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-            <div className={`w-full max-w-md p-6 rounded-2xl shadow-2xl border space-y-4 ${bgCard}`}>
+          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-end md:items-center justify-center md:p-4 z-50">
+            <div className={`hoja-ios w-full max-w-md p-6 pb-10 md:pb-6 rounded-t-3xl md:rounded-2xl shadow-2xl border max-h-[92vh] overflow-y-auto space-y-4 ${bgCard}`}>
               <div className="flex justify-between items-center border-b pb-3">
-                <h3 className="text-base font-extrabold">📸 Agregar Factura al Mantenimiento</h3>
-                <button
+                <h3 className="text-base font-extrabold"><Icono nombre="camara" />Agregar Factura al Mantenimiento</h3>
+                <button aria-label="Cerrar"
                   onClick={() => {
                     setModalFacturaItem(null)
                     setNuevoArchivoFactura(null)
                   }}
-                  className="text-gray-400 hover:text-gray-100 font-bold text-lg"
+                  className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] text-gray-400 hover:text-gray-100 font-bold text-lg"
                 >
-                  ✕
+                  <Icono nombre="cerrar" tam={20} solo />
                 </button>
               </div>
 
@@ -2854,8 +2931,8 @@ export default function App() {
         {/* 4. PESTAÑA: DOCUMENTOS */}
         {tab === 'documentos' && (
           <div className="space-y-6">
-            <div className={`p-6 rounded-xl shadow border-t-4 border-blue-500 max-w-xl mx-auto ${bgCard}`}>
-              <h2 className="text-lg font-bold mb-1">📄 Actualizar / Registrar Vencimiento Documentos</h2>
+            <div className={`p-6 rounded-2xl shadow-sm max-w-xl mx-auto ${bgCard}`}>
+              <h2 className="text-lg font-bold mb-1"><Icono nombre="documento" />Actualizar / Registrar Vencimiento Documentos</h2>
               
               <form onSubmit={registrarDocumento} className="space-y-3">
                 <select
@@ -2896,8 +2973,8 @@ export default function App() {
               </form>
             </div>
 
-            <div className={`p-6 rounded-xl shadow ${bgCard}`}>
-              <h2 className="text-lg font-bold mb-4">📄 Estado de Documentos Registrados</h2>
+            <div className={`p-6 rounded-2xl shadow-sm ${bgCard}`}>
+              <h2 className="text-lg font-bold mb-4"><Icono nombre="documento" />Estado de Documentos Registrados</h2>
               {documentos.length === 0 ? (
                 <p className={`text-sm ${textMuted}`}>No hay documentos registrados.</p>
               ) : (
@@ -2916,11 +2993,11 @@ export default function App() {
                           <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${estado.color}`}>
                             {estado.texto}
                           </span>
-                          <button
+                          <button aria-label="Eliminar"
                             onClick={() => eliminarDocumento(d.id)}
-                            className="text-xs bg-red-900/50 hover:bg-red-900 text-red-300 p-1.5 rounded-lg transition border border-red-700"
+                            className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] text-xs bg-[#FF3B30]/15 hover:bg-[#FF3B30]/25 text-[#D70015] p-1.5 rounded-lg transition"
                           >
-                            🗑️
+                            <Icono nombre="papelera" tam={18} solo />
                           </button>
                         </div>
                       </div>
@@ -2932,68 +3009,100 @@ export default function App() {
           </div>
         )}
 
-        {/* 5. PESTAÑA: PERFIL */}
+        {/* 5. PESTAÑA: PERFIL (estilo cuenta de Apple) */}
         {tab === 'perfil' && (
-          <div className={`max-w-xl mx-auto p-6 rounded-xl shadow border-t-4 border-gray-900 space-y-6 ${bgCard}`}>
+          <div className="max-w-xl mx-auto space-y-8">
             <div className="text-center">
-              <div className="w-20 h-20 mx-auto mb-3 rounded-full bg-gray-900 text-yellow-400 font-black text-2xl flex items-center justify-center overflow-hidden border-4 border-yellow-400 shadow">
+              <div className={`w-24 h-24 mx-auto mb-3 rounded-full overflow-hidden flex items-center justify-center text-4xl font-semibold ${darkMode ? 'bg-[#2C2C2E] text-gray-200' : 'bg-[#E5E5EA] text-[#3a3a3c]'}`}>
                 {usuarioAvatar ? (
                   <img src={usuarioAvatar} alt="Avatar" className="w-full h-full object-cover" />
                 ) : (
                   <span>{(usuarioNombre || 'U').charAt(0).toUpperCase()}</span>
                 )}
               </div>
-              <h2 className="text-xl font-bold">{usuarioNombre}</h2>
-              <p className="text-xs font-medium text-yellow-400 mt-1">{perfilCorreo || session?.user?.email}</p>
+              <h2 className="text-2xl font-semibold tracking-tight">{usuarioNombre}</h2>
+              <p className={`text-[15px] ${textMuted}`}>{perfilCorreo || session?.user?.email}</p>
               {esAdmin && (
-                <span className="inline-block mt-2 bg-yellow-400 text-gray-950 font-extrabold text-xs px-3 py-1 rounded-full uppercase shadow">
-                  👑 SuperAdmin Activo
+                <span className="inline-block mt-2 text-xs font-semibold px-3 py-1 rounded-full bg-[#007AFF]/15 text-[#007AFF]">
+                  Administrador
                 </span>
               )}
             </div>
 
-            <form onSubmit={actualizarPerfil} className={`space-y-4 pt-4 border-t ${darkMode ? 'border-gray-800' : 'border-gray-100'}`}>
-              <div>
-                <label className="block text-xs font-bold mb-1">Nombre Completo</label>
-                <input
-                  type="text"
-                  value={perfilNombre}
-                  onChange={(e) => setPerfilNombre(e.target.value)}
-                  placeholder="Tu Nombre"
-                  className={inputClass}
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold mb-1">Correo Electrónico Registrado</label>
-                <input
-                  type="email"
-                  value={perfilCorreo || session?.user?.email || ''}
-                  disabled
-                  className={inputClass + ' opacity-60 cursor-not-allowed bg-gray-800/30'}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold mb-1">URL Foto de Perfil (Opcional)</label>
-                <input
-                  type="url"
-                  value={perfilAvatarUrl}
-                  onChange={(e) => setPerfilAvatarUrl(e.target.value)}
-                  placeholder="https://..."
-                  className={inputClass + ' text-xs'}
-                />
+            <form onSubmit={actualizarPerfil} className="space-y-4">
+              <div className={`rounded-2xl overflow-hidden ${cardApple}`}>
+                <label className="flex items-center gap-3 px-4 min-h-[56px]">
+                  <span className="w-24 shrink-0 text-[15px]">Nombre</span>
+                  <input
+                    type="text"
+                    value={perfilNombre}
+                    onChange={(e) => setPerfilNombre(e.target.value)}
+                    placeholder="Tu nombre"
+                    required
+                    className="flex-1 min-w-0 bg-transparent text-right text-[15px] outline-none"
+                  />
+                </label>
+                {divisorApple}
+                <div className="flex items-center gap-3 px-4 min-h-[56px]">
+                  <span className="w-24 shrink-0 text-[15px]">Correo</span>
+                  <span className={`flex-1 min-w-0 text-right text-[15px] truncate ${textMuted}`}>
+                    {perfilCorreo || session?.user?.email || ''}
+                  </span>
+                </div>
+                {divisorApple}
+                <label className="flex items-center gap-3 px-4 min-h-[56px]">
+                  <span className="w-24 shrink-0 text-[15px]">Foto (URL)</span>
+                  <input
+                    type="url"
+                    value={perfilAvatarUrl}
+                    onChange={(e) => setPerfilAvatarUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="flex-1 min-w-0 bg-transparent text-right text-[15px] outline-none"
+                  />
+                </label>
               </div>
 
               <button
                 type="submit"
                 disabled={guardandoPerfil}
-                className="w-full bg-yellow-400 hover:bg-yellow-500 text-gray-950 font-extrabold p-3 rounded-lg text-sm transition shadow"
+                className="w-full min-h-[50px] rounded-2xl bg-[#007AFF] hover:bg-[#0A6FE0] text-white font-semibold text-[17px] transition disabled:opacity-60"
               >
-                {guardandoPerfil ? 'Guardando...' : '💾 Guardar Cambios de Perfil'}
+                {guardandoPerfil ? 'Guardando...' : 'Guardar cambios'}
               </button>
             </form>
+
+            <section>
+              <h3 className={`text-[13px] uppercase tracking-wide px-4 mb-2 ${textMuted}`}>Preferencias</h3>
+              <div className={`rounded-2xl overflow-hidden ${cardApple}`}>
+                <div className="flex items-center justify-between gap-3 px-4 min-h-[56px]">
+                  <p className="text-[15px]">Modo oscuro</p>
+                  <InterruptorIOS activo={darkMode} onChange={() => toggleDarkMode()} etiqueta="Modo oscuro" oscuro={darkMode} />
+                </div>
+                {esAdmin && (
+                  <>
+                    {divisorApple}
+                    <div className="flex items-center justify-between gap-3 px-4 min-h-[56px]">
+                      <div>
+                        <p className="text-[15px]">Modo administrador</p>
+                        <p className={`text-[13px] ${textMuted}`}>Ver todos los taxis del sistema</p>
+                      </div>
+                      <InterruptorIOS activo={modoSuperAdminActivo} onChange={setModoSuperAdminActivo} etiqueta="Modo administrador" oscuro={darkMode} />
+                    </div>
+                  </>
+                )}
+              </div>
+            </section>
+
+            <section>
+              <div className={`rounded-2xl overflow-hidden ${cardApple}`}>
+                <button
+                  onClick={() => supabase.auth.signOut()}
+                  className="w-full min-h-[50px] text-[17px] font-medium text-[#FF3B30]"
+                >
+                  Cerrar sesión
+                </button>
+              </div>
+            </section>
           </div>
         )}
 
@@ -3002,20 +3111,18 @@ export default function App() {
 
       {/* BARRA INFERIOR (CELULAR) */}
       <nav
-        className={`md:hidden fixed bottom-0 inset-x-0 z-40 flex gap-1 border-t px-1 pt-2 ${darkMode ? 'bg-gray-900 border-gray-800' : 'bg-white border-gray-200'}`}
+        className={`md:hidden fixed bottom-0 inset-x-0 z-40 flex border-t px-1 pt-1.5 backdrop-blur-xl ${darkMode ? 'bg-[#1C1C1E]/90 border-[#38383a]' : 'bg-[#F9F9F9]/90 border-[#d1d1d6]'}`}
         style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
       >
         {itemsMenu.map((item) => (
           <button
             key={item.id}
             onClick={() => setTab(item.id)}
-            className={`flex-1 min-h-[56px] flex flex-col items-center justify-center gap-0.5 text-xs font-semibold rounded-2xl transition ${
-              tab === item.id
-                ? (darkMode ? 'bg-yellow-500/20 text-yellow-300' : 'bg-[#FBE9A0] text-gray-900')
-                : (darkMode ? 'text-gray-300' : 'text-gray-700')
+            className={`flex-1 min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${
+              tab === item.id ? 'text-[#007AFF]' : darkMode ? 'text-[#98989f]' : 'text-[#6e6e73]'
             }`}
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               {item.icono}
             </svg>
             {item.corto}
